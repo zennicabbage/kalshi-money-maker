@@ -1,0 +1,36 @@
+{
+  "name": "kalshi-money-maker",
+  "version": "1.0.0",
+  "description": "Private Kalshi trading dashboard and research app.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "server": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zennicabbage/kalshi-money-maker.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/zennicabbage/kalshi-money-maker/issues"
+  },
+  "homepage": "https://github.com/zennicabbage/kalshi-money-maker#readme",
+  "devDependencies": {
+    "vite": "^8.4.3",
+    "wrangler": "^4.173.1"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "express-session": "^1.19.0",
+    "helmet": "^9.0.0"
+  }
+}

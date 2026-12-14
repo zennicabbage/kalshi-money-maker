@@ -1,0 +1,51 @@
+
+/* Warm pink, gold and orange theme */
+:root{
+ --bg:#fff4f5;
+ --panel:#ffffff;
+ --panel2:#fff9ed;
+ --border:#f0d8c8;
+ --text:#382b32;
+ --muted:#76636a;
+ --green:#16834a;
+ --red:#c03945;
+ --blue:#a45b22;
+}
+body{
+ background:linear-gradient(145deg,#fff0f4 0%,#fff9eb 52%,#ffeddd 100%)!important;
+ color:#382b32!important;
+}
+h1,h2,h3,strong{color:#382b32!important}
+.card,.metric,.stat{
+ background:rgba(255,255,255,.94)!important;
+ border:1px solid #efd6c5!important;
+ box-shadow:0 3px 12px rgba(125,75,65,.07);
+}
+.app-nav{
+ background:#ffe8ed!important;
+ border-color:#f0cbd0!important;
+}
+.app-nav a{
+ background:#fffaf0!important;
+ color:#49343a!important;
+ border-color:#eed4b6!important;
+}
+button{
+ background:#f6d9b5!important;
+ color:#49343a!important;
+ border-color:#e9c49c!important;
+}
+button.active,button.primary{
+ background:#d88a45!important;
+ color:white!important;
+}
+button.loss{background:#c85b60!important;color:white!important}
+button.neutral{background:#e8d9d2!important;color:#49343a!important}
+input,select,textarea{
+ background:#fffdf9!important;
+ color:#382b32!important;
+ border-color:#e8cdbd!important;
+}
+.metric,.stat{background:#fffaf3!important}
+.green,.positive{color:#16834a!important}
+.red,.negative{color:#c03945!important}

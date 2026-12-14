@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalshi Login Test</title>
+<style>
+body{background:#10141d;color:white;font-family:Arial,sans-serif;padding:25px}
+main{max-width:400px;margin:50px auto}
+input,button{box-sizing:border-box;width:100%;padding:16px;margin:10px 0;border-radius:10px;font-size:17px}
+input{background:#202938;color:white;border:1px solid #45536a}
+button{background:#16a36a;color:white;border:0;font-weight:bold}
+#message{margin-top:20px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h2>KALSHI MONEY MAKER</h2>
+<h3>Private Login Test</h3>
+<form id="login">
+<input id="pin" type="password" inputmode="numeric" placeholder="Enter your private PIN" required>
+<button type="submit">LOG IN</button>
+</form>
+<button id="check">CHECK LOGIN STATUS</button>
+<button id="logout">LOG OUT</button>
+<p id="message">Not checked yet.</p>
+</main>
+<script>
+const message = document.getElementById("message");
+
+async function checkStatus(){
+  const response = await fetch("/api/auth/status", {credentials:"same-origin"});
+  const data = await response.json();
+  message.textContent = data.authenticated ? "You are logged in." : "You are not logged in.";
+}
+
+document.getElementById("login").addEventListener("submit", async event => {
+  event.preventDefault();
+  message.textContent = "Checking PIN...";
+  try {
+    const response = await fetch("/api/auth/login", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      credentials:"same-origin",
+      body:JSON.stringify({pin:document.getElementById("pin").value})
+    });
+    const data = await response.json();
+    message.textContent = response.ok ? "LOGIN SUCCESSFUL." : (data.error || "Login failed.");
+    document.getElementById("pin").value = "";
+  } catch {
+    message.textContent = "Could not reach the backend.";
+  }
+});
+
+document.getElementById("check").addEventListener("click", checkStatus);
+
+document.getElementById("logout").addEventListener("click", async () => {
+  const response = await fetch("/api/auth/logout", {
+    method:"POST",
+    credentials:"same-origin"
+  });
+  message.textContent = response.ok ? "Logged out." : "Logout failed.";
+});
+</script>
+</body>
+</html>

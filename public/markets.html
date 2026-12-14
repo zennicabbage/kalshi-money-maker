@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kalshi Market Scanner</title>
+<style>
+body{margin:0;padding:16px;background:#0b1020;color:#eef2ff;font:15px Arial}
+h2{margin-top:4px}
+button{padding:10px 13px;margin:4px 3px 8px 0;border:1px solid #475569;border-radius:8px;background:#1e293b;color:white}
+button.active{background:#15803d}
+.card{background:#172033;border:1px solid #334155;border-radius:12px;padding:13px;margin:12px 0;overflow-wrap:anywhere}
+.muted{color:#aab6cc;font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.metric{background:#0b1426;padding:9px;border-radius:8px}
+.value{font-size:17px;font-weight:bold;margin-top:4px}
+#status{margin:12px 0;color:#aab6cc}
+</style>
+</head>
+<body>
+<h2>Kalshi Live Market Scanner</h2>
+<div class="muted">Public market data • Read-only • No orders placed</div>
+<div>
+<button class="filter active" data-filter="all">ALL</button>
+<button class="filter" data-filter="crypto">CRYPTO</button>
+<button class="filter" data-filter="commodity">COMMODITIES</button>
+<button class="filter" data-filter="15m">15-MIN CANDIDATES</button>
+</div>
+<button id="refresh">REFRESH MARKETS</button>
+<div id="status">Loading markets...</div>
+<div id="markets"></div>
+<script>
+let markets=[];
+let activeFilter="all";
+const $=id=>document.getElementById(id);
+function esc(v){return String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function price(v){if(v===null||v===undefined||v==="")return "—";let n=Number(v);return Number.isFinite(n)?(n*100).toFixed(0)+"%":"—";}
+function count(v){if(v===null||v===undefined||v==="")return "—";let n=Number(v);return Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:2}):"—";}
+function closing(v){
+ if(!v)return "Not provided";
+ let ms=Date.parse(v)-Date.now();
+ if(!Number.isFinite(ms))return "Unknown";
+ if(ms<=0)return "Closing time passed";
+ let mins=Math.floor(ms/60000),days=Math.floor(mins/1440),hours=Math.floor((mins%1440)/60);
+ return days?days+"d "+hours+"h":hours?hours+"h "+(mins%60)+"m":mins+"m";
+}
+function is15(m){
+ let text=((m.title||"")+" "+(m.ticker||"")).toLowerCase();
+ if(/15[\s-]?minute|15m|quarter.hour/.test(text))return true;
+ if(m.open_time&&m.close_time){
+  let duration=(Date.parse(m.close_time)-Date.parse(m.open_time))/60000;
+  return Number.isFinite(duration)&&duration>0&&duration<=20;
+ }
+ return false;
+}
+function matches(m){
+ let t=((m.title||"")+" "+(m.ticker||"")).toLowerCase();
+ if(activeFilter==="crypto")return /bitcoin|btc|ethereum|eth|solana|crypto/.test(t);
+ if(activeFilter==="commodity")return /gold|silver|oil|crude|copper|natural gas/.test(t);
+ if(activeFilter==="15m")return is15(m);
+ return true;
+}
+function render(){
+ let list=markets.filter(matches);
+ $("status").textContent=list.length+" matching markets • "+markets.length+" loaded • "+new Date().toLocaleTimeString();
+ $("markets").innerHTML=list.map(m=>`
+ <div class="card">
+  <strong>${esc(m.title||m.ticker||"Untitled market")}</strong>
+  <div class="muted">${esc(m.ticker)} • ${esc(m.status||"Status unavailable")}</div>
+  <div class="grid">
+   <div class="metric"><div class="muted">YES BID / ASK (%)</div><div class="value">${price(m.yes_bid_dollars??(m.yes_bid!=null?m.yes_bid/100:null))} / ${price(m.yes_ask_dollars??(m.yes_ask!=null?m.yes_ask/100:null))}</div></div>
+   <div class="metric"><div class="muted">NO BID / ASK (%)</div><div class="value">${price(m.no_bid_dollars??(m.no_bid!=null?m.no_bid/100:null))} / ${price(m.no_ask_dollars??(m.no_ask!=null?m.no_ask/100:null))}</div></div>
+   <div class="metric"><div class="muted">VOLUME (CONTRACTS)</div><div class="value">${count(m.volume_fp??m.volume)}</div></div>
+   <div class="metric"><div class="muted">OPEN INTEREST</div><div class="value">${count(m.open_interest_fp??m.open_interest)}</div></div>
+   <div class="metric"><div class="muted">CLOSES IN</div><div class="value">${closing(m.close_time)}</div></div>
+   <div class="metric"><div class="muted">15-MIN CHECK</div><div class="value">${is15(m)?"Candidate":"Not confirmed"}</div></div>
+  </div>
+ </div>`).join("")||"<p>No matching markets in the loaded results.</p>";
+}
+async function load(){
+ $("status").textContent="Refreshing public Kalshi data...";
+ try{
+  const r=await fetch("/api/markets?limit=100");
+  if(!r.ok)throw new Error("API returned HTTP "+r.status);
+  const data=await r.json();
+  markets=Array.isArray(data.markets)?data.markets:[];
+  render();
+ }catch(e){$("status").textContent="Could not load markets: "+e.message;}
+}
+$("refresh").onclick=load;
+document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{
+ activeFilter=b.dataset.filter;
+ document.querySelectorAll(".filter").forEach(x=>x.classList.toggle("active",x===b));
+ render();
+});
+load();
+setInterval(load,30000);
+</script>
+</body>
+</html>

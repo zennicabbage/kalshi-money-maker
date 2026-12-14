@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>15-Minute Scanner</title>
+<style>
+body{background:#0b1020;color:#eef2ff;font:15px Arial;padding:16px}
+.card{background:#172033;padding:14px;border-radius:12px;margin:12px 0}
+button{background:#15803d;color:white;border:0;border-radius:8px;padding:12px}
+.muted{color:#aab6cc;font-size:13px}
+.good{color:#4ade80}.warn{color:#facc15}.bad{color:#f87171}
+</style>
+</head>
+<body>
+<h2>15-Minute Opportunity Scanner</h2>
+<p class="muted">Public data only • Paper mode • No orders placed</p>
+<button onclick="scan()">SCAN NOW</button>
+<div id="status" class="muted">Waiting for scan...</div>
+<div id="results"></div>
+<script>
+const $=id=>document.getElementById(id);
+function dollars(v){
+ if(v==null||v==="")return null;
+ const n=Number(v);
+ return Number.isFinite(n)?n:null;
+}
+function cents(v){
+ const n=dollars(v);
+ return n===null?null:n/100;
+}
+function getPrice(m,name){
+ return dollars(m[name+"_dollars"]) ?? cents(m[name]);
+}
+function is15(m){
+ const t=((m.title||"")+" "+(m.ticker||"")).toLowerCase();
+ if(/15[\s-]?minute|15m|quarter.hour/.test(t))return true;
+ if(m.open_time&&m.close_time){
+  const d=(Date.parse(m.close_time)-Date.parse(m.open_time))/60000;
+  return Number.isFinite(d)&&d>0&&d<=20;
+ }
+ return false;
+}
+function scanMarket(m){
+ const yb=getPrice(m,"yes_bid"),ya=getPrice(m,"yes_ask");
+ const nb=getPrice(m,"no_bid"),na=getPrice(m,"no_ask");
+ const spread=(yb!==null&&ya!==null)?(ya-yb)*100:null;
+ const close=Date.parse(m.close_time||"");
+ const mins=Number.isFinite(close)?(close-Date.now())/60000:null;
+ const volume=Number(m.volume_fp??m.volume??0);
+ const oi=Number(m.open_interest_fp??m.open_interest??0);
+ const validPrices=yb!==null&&ya!==null&&nb!==null&&na!==null;
+ const fresh=Date.now()-Date.parse(m.updated_time||m.updated_at||"")<120000;
+ let reasons=[];
+ if(!is15(m))reasons.push("15-minute interval not verified");
+ if(!validPrices)reasons.push("Missing bid/ask prices");
+ if(!fresh)reasons.push("Freshness timestamp unavailable or old");
+ if(spread===null||spread<0||spread>5)reasons.push("YES spread too wide or invalid");
+ if(mins===null||mins<=2)reasons.push("Closing time missing or too close");
+ if(!Number.isFinite(volume)||volume<10)reasons.push("Low or unavailable volume");
+ if(!Number.isFinite(oi)||oi<10)reasons.push("Low or unavailable open interest");
+ return {m,spread,mins,volume,oi,reasons};
+}
+async function scan(){
+ $("status").textContent="Checking public markets...";
+ $("results").innerHTML="";
+ try{
+  const r=await fetch("/api/markets?limit=100");
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const data=await r.json();
+  const markets=Array.isArray(data.markets)?data.markets:[];
+  const candidates=markets.filter(is15).map(scanMarket);
+  $("status").textContent=markets.length+" markets checked • "+candidates.length+" possible 15-minute candidates • "+new Date().toLocaleTimeString();
+  if(!candidates.length){
+   $("results").innerHTML='<div class="card">No verified 15-minute candidates found in the first 100 markets. This is not a scanner failure; the current market list may not include those contracts.</div>';
+   return;
+  }
+  $("results").innerHTML=candidates.map(x=>{
+   const ready=x.reasons.length===0;
+   return `<div class="card">
+   <strong>${x.m.title||x.m.ticker||"Untitled market"}</strong>
+   <p class="${ready?"good":"warn"}">${ready?"PASSES BASIC DATA CHECKS":"NOT CLEARED FOR PAPER TESTING"}</p>
+   <p>YES spread: ${x.spread===null?"Unavailable":x.spread.toFixed(2)+" percentage points"}</p>
+   <p>Time remaining: ${x.mins===null?"Unavailable":Math.max(0,x.mins).toFixed(1)+" minutes"}</p>
+   <p>Volume: ${x.volume} • Open interest: ${x.oi}</p>
+   <p class="muted">${x.reasons.length?x.reasons.join(" • "):"Basic checks passed. This is not a buy/sell signal."}</p>
+   </div>`;
+  }).join("");
+ }catch(e){$("status").textContent="Scanner error: "+e.message;}
+}
+scan();
+</script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090d14">
+<title>Kalshi Money Maker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090d14;color:#f4f6fa;font-family:Arial,sans-serif;padding:20px 15px 40px}
+.app{max-width:650px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.logo{font-weight:900;font-size:21px;letter-spacing:-1px}
+.logo span{color:#d6ff48}
+.status{font-size:11px;color:#d6ff48;background:#1c2b20;padding:8px;border-radius:20px}
+.sub{color:#8995a8;font-size:13px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:25px 0 15px}
+button{border:0;border-radius:12px;padding:16px;font-weight:800;font-size:15px;cursor:pointer}
+.tab{background:#182335;color:#9daabd}
+.tab.active{background:#d6ff48;color:#10150a}
+.card{background:#121b29;border:1px solid #263448;border-radius:17px;padding:19px;margin:13px 0}
+.label{font-size:12px;color:#929fb2}
+.value{font-size:29px;font-weight:850;margin-top:8px}
+.green{color:#d6ff48}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.small{background:#0c1420;border-radius:12px;padding:15px}
+.small .value{font-size:20px}
+input{width:100%;background:#080e18;color:white;border:1px solid #35445b;border-radius:10px;padding:15px;font-size:18px;margin:12px 0}
+.primary{width:100%;background:#d6ff48;color:#10150a}
+.secondary{background:#202d40;color:white}
+.notice{background:#172333;border-radius:12px;padding:14px;color:#aebbd0;font-size:13px;line-height:1.6}
+.section-title{font-size:20px;font-weight:800}
+.hidden{display:none}
+button:active{transform:scale(.98)}
+footer{text-align:center;color:#66758a;font-size:11px;margin-top:25px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div>
+  <div class="logo">KALSHI <span>MONEY MAKER</span></div>
+  <div class="sub">Your trading command center</div>
+ </div>
+ <div class="status">● PAPER FIRST</div>
+</header>
+
+<div class="tabs">
+ <button class="tab active" id="tabScalp">SCALP 15</button>
+ <button class="tab" id="tabParlay">PARLAYS</button>
+</div>
+
+<main id="scalp">
+ <div class="card">
+  <div class="label">TOTAL BANKROLL · USD</div>
+  <div class="value green" id="bankroll">$0.00</div>
+  <div class="sub">Set your starting bankroll below</div>
+  <input id="bankInput" type="number" min="1" max="1000000" step="0.01" placeholder="Enter bankroll ($)">
+  <button class="primary" id="saveBank">SAVE BANKROLL</button>
+ </div>
+
+ <div class="grid">
+  <div class="small">
+   <div class="label">TODAY'S P&L</div>
+   <div class="value">$0.00</div>
+  </div>
+  <div class="small">
+   <div class="label">WIN RATE</div>
+   <div class="value">—%</div>
+  </div>
+  <div class="small">
+   <div class="label">OPEN POSITIONS</div>
+   <div class="value">0</div>
+  </div>
+  <div class="small">
+   <div class="label">PAPER TRADES</div>
+   <div class="value">0 / 50</div>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="section-title">Trading controls</div>
+  <p class="sub">Choose your operating mode.</p>
+  <div class="grid">
+   <button class="tab active" id="paper">PAPER MODE</button>
+   <button class="tab" id="live">LIVE LOCKED</button>
+  </div>
+  <p class="sub" id="modeMessage">Paper mode selected. Real-money trading is disabled.</p>
+ </div>
+
+ <div class="card">
+  <div class="section-title">Market scanner</div>
+  <p class="sub">15-minute Bitcoin, cryptocurrency and commodity markets.</p>
+  <div class="notice">
+   Market connection: Not connected<br>
+   Automatic discovery: Coming in Stage 2<br>
+   Trade execution: Disabled
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="section-title">Decision log</div>
+  <p class="sub">No trading decisions recorded yet.</p>
+ </div>
+</main>
+
+<main id="parlays" class="hidden">
+ <div class="card">
+  <div class="section-title">SPORTS RESEARCH</div>
+  <p class="sub">Build research-backed suggested parlays.</p>
+  <div class="grid">
+   <div class="small"><div class="label">TENNIS</div><div class="value">🎾</div></div>
+   <div class="small"><div class="label">NHL</div><div class="value">🏒</div></div>
+   <div class="small"><div class="label">NBA</div><div class="value">🏀</div></div>
+   <div class="small"><div class="label">NFL</div><div class="value">🏈</div></div>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="section-title">Parlay builder</div>
+  <div class="label">NUMBER OF LEGS</div>
+  <input id="legs" type="number" min="5" max="15" value="5">
+  <button class="primary" id="build">BUILD SUGGESTED PARLAY</button>
+  <p class="sub" id="parlayMessage">Research engine not connected yet.</p>
+ </div>
+
+ <div class="grid">
+  <div class="small">
+   <div class="label">LEG HIT RATE</div>
+   <div class="value">—%</div>
+  </div>
+  <div class="small">
+   <div class="label">FULL SLIP HIT RATE</div>
+   <div class="value">—%</div>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="section-title">Why did it lose?</div>
+  <p class="sub">Historical slip tracking and learning will be added in Stage 3.</p>
+ </div>
+ <div class="notice">Suggestions only. No sports bets will be placed automatically.</div>
+</main>
+
+<footer>PRIVATE DASHBOARD · PROTOTYPE · LIVE TRADING DISABLED</footer>
+</div>
+
+<script>
+const scalp=document.getElementById('scalp');
+const parlays=document.getElementById('parlays');
+const ts=document.getElementById('tabScalp');
+const tp=document.getElementById('tabParlay');
+
+function switchTab(name){
+ const isScalp=name==='scalp';
+ scalp.classList.toggle('hidden',!isScalp);
+ parlays.classList.toggle('hidden',isScalp);
+ ts.classList.toggle('active',isScalp);
+ tp.classList.toggle('active',!isScalp);
+}
+ts.onclick=()=>switchTab('scalp');
+tp.onclick=()=>switchTab('parlay');
+
+document.getElementById('saveBank').onclick=()=>{
+ const value=Number(document.getElementById('bankInput').value);
+ if(!Number.isFinite(value)||value<=0||value>1000000){
+  alert('Enter a valid bankroll greater than zero.');
+  return;
+ }
+ document.getElementById('bankroll').textContent=
+  value.toLocaleString('en-US',{style:'currency',currency:'USD'});
+};
+
+document.getElementById('paper').onclick=()=>{
+ document.getElementById('modeMessage').textContent=
+ 'Paper mode selected. Real-money trading is disabled.';
+};
+document.getElementById('live').onclick=()=>{
+ alert('Live trading is locked until the secure backend and paper-trading requirements are completed.');
+};
+
+document.getElementById('build').onclick=()=>{
+ const n=Number(document.getElementById('legs').value);
+ document.getElementById('parlayMessage').textContent=
+ n<5||n>15?'Choose between 5 and 15 legs.':
+ 'Research engine is not connected yet. No picks have been generated.';
+};
+
+if('serviceWorker' in navigator){
+ // PWA service worker will be added during deployment.
+}
+</script>
+</body>
+</html>

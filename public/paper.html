@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paper Trading</title>
+<style>
+body{margin:0;padding:16px;background:#0b1020;color:#eef2ff;font:15px Arial}
+.card{background:#172033;border:1px solid #334155;border-radius:12px;padding:14px;margin:12px 0}
+input,select{box-sizing:border-box;width:100%;padding:12px;margin:6px 0 12px;background:#0b1426;color:white;border:1px solid #475569;border-radius:8px}
+button{padding:11px 14px;margin:4px 4px 4px 0;border:0;border-radius:8px;background:#15803d;color:white}
+button.loss{background:#991b1b}
+button.neutral{background:#334155}
+label{color:#aab6cc;font-size:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:#0b1426;padding:12px;border-radius:8px}
+.big{font-size:21px;font-weight:bold;margin-top:5px}
+.muted{color:#aab6cc;font-size:13px}
+.green{color:#4ade80}.red{color:#f87171}
+</style>
+</head>
+<body>
+<h2>Paper Trading Ledger</h2>
+<p class="muted">Simulation only. No real orders. Data is saved in this browser.</p>
+
+<div class="stats">
+ <div class="stat"><div class="muted">NET P/L</div><div class="big" id="pnl">$0.00</div></div>
+ <div class="stat"><div class="muted">WIN RATE</div><div class="big" id="winrate">—</div></div>
+ <div class="stat"><div class="muted">OPEN TRADES</div><div class="big" id="open">0</div></div>
+ <div class="stat"><div class="muted">SETTLED TRADES</div><div class="big" id="settled">0</div></div>
+</div>
+
+<div class="card">
+<h3>Record a hypothetical trade</h3>
+<label>Market name</label>
+<input id="market" placeholder="Example: BTC above $90,000">
+<label>Side</label>
+<select id="side"><option value="YES">YES</option><option value="NO">NO</option></select>
+<label>Entry price per contract (percentage, 1–99)</label>
+<input id="price" type="number" min="1" max="99" step="1" placeholder="45">
+<label>Number of contracts</label>
+<input id="qty" type="number" min="1" max="10000" step="1" value="1">
+<div class="card" id="tradePreview">
+ <strong>YOUR TRADE BREAKDOWN</strong>
+ <div class="grid">
+  <div class="metric"><div class="muted">YOUR COST</div><div class="value" id="previewCost">$0.00</div></div>
+  <div class="metric"><div class="muted">PAYOUT IF CORRECT</div><div class="value" id="previewPayout">$0.00</div></div>
+  <div class="metric"><div class="muted">POTENTIAL PROFIT</div><div class="value green" id="previewProfit">$0.00</div></div>
+  <div class="metric"><div class="muted">LOSS IF WRONG</div><div class="value red" id="previewLoss">$0.00</div></div>
+ </div>
+ <div class="muted">Before fees. Each correct contract pays $1. Your selected YES or NO side must win.</div>
+</div>
+<button onclick="addTrade()">SAVE PAPER TRADE</button>
+<div id="message" class="muted"></div>
+</div>
+
+<h3>Open positions</h3>
+<div id="openTrades"></div>
+<h3>Trade history</h3>
+<div id="history"></div>
+<button class="neutral" onclick="exportCSV()">EXPORT CSV</button>
+<button class="loss" onclick="clearAll()">CLEAR ALL DATA</button>
+
+<script>
+const KEY="kalshi_paper_trades_v1";
+let trades=[];
+try{trades=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(trades))trades=[];}catch(e){trades=[];}
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(trades));render();}
+function money(n){return (n<0?"-$":"$")+Math.abs(n).toFixed(2);}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function updatePreview(){
+ const p=Number($("price").value);
+ const q=Number($("qty").value);
+ const valid=Number.isFinite(p)&&p>=1&&p<=99&&Number.isInteger(q)&&q>=1;
+ const cost=valid?(p/100)*q:0;
+ const payout=valid?q:0;
+ $("previewCost").textContent=money(cost);
+ $("previewPayout").textContent=money(payout);
+ $("previewProfit").textContent=money(payout-cost);
+ $("previewLoss").textContent=money(cost);
+}
+$("price").addEventListener("input",updatePreview);
+$("qty").addEventListener("input",updatePreview);
+updatePreview();
+
+function addTrade(){
+ const market=$("market").value.trim(),side=$("side").value;
+ const price=Number($("price").value)/100,qty=Number($("qty").value);
+ if(!market||!Number.isFinite(price)||price<0.01||price>0.99||!Number.isInteger(qty)||qty<1||qty>10000){
+  $("message").textContent="Enter a market, a price from $0.01 to $0.99, and a whole contract quantity.";
+  return;
+ }
+ trades.unshift({id:Date.now().toString()+Math.random().toString(36).slice(2),market,side,price,qty,status:"OPEN",created:new Date().toISOString()});
+ $("market").value="";$("price").value="";
+ $("qty").value="1";$("message").textContent="Paper trade saved.";
+ save();
+}
+function settle(id,result){
+ const t=trades.find(x=>x.id===id);
+ if(!t||t.status!=="OPEN")return;
+ t.status=result;
+ t.settled=new Date().toISOString();
+ const wins=(t.side==="YES"&&result==="WIN")||(t.side==="NO"&&result==="WIN");
+ t.pnl=wins?t.qty*(1-t.price):-t.qty*t.price;
+ save();
+}
+function render(){
+ const open=trades.filter(t=>t.status==="OPEN");
+ const done=trades.filter(t=>t.status!=="OPEN");
+ const pnl=done.reduce((s,t)=>s+(Number(t.pnl)||0),0);
+ const wins=done.filter(t=>t.status==="WIN").length;
+ $("pnl").textContent=money(pnl);
+ $("pnl").className="big "+(pnl>=0?"green":"red");
+ $("winrate").textContent=done.length?(wins/done.length*100).toFixed(1)+"%":"—";
+ $("open").textContent=open.length;
+ $("settled").textContent=done.length;
+ $("openTrades").innerHTML=open.map(t=>`
+ <div class="card">
+ <strong>${esc(t.market)}</strong>
+ <p>${t.side} • ${t.qty} contracts • Entry ${(t.price*100).toFixed(0)}% each</p>
+ <p class="muted">Cost: ${money(t.price*t.qty)} • Max payout: ${money(t.qty)} • Before fees</p>
+ <button onclick="settle('${t.id}','WIN')">SETTLE WIN</button>
+ <button class="loss" onclick="settle('${t.id}','LOSS')">SETTLE LOSS</button>
+ </div>`).join("")||'<p class="muted">No open positions.</p>';
+ $("history").innerHTML=done.map(t=>`
+ <div class="card">
+ <strong>${esc(t.market)}</strong>
+ <p>${t.side} • ${t.qty} contracts • ${t.status}</p>
+ <p class="${t.pnl>=0?"green":"red"}">P/L: ${money(t.pnl)}</p>
+ <button class="neutral" onclick="reopen('${t.id}')">REOPEN</button>
+ </div>`).join("")||'<p class="muted">No settled trades yet.</p>';
+}
+function reopen(id){
+ const t=trades.find(x=>x.id===id);
+ if(t){t.status="OPEN";delete t.pnl;delete t.settled;save();}
+}
+function exportCSV(){
+ const rows=[["Market","Side","Entry Price","Contracts","Status","P/L","Created"]];
+ trades.forEach(t=>rows.push([t.market,t.side,t.price,t.qty,t.status,t.pnl??"",t.created]));
+ const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+ a.download="kalshi-paper-trades.csv";a.click();URL.revokeObjectURL(a.href);
+}
+function clearAll(){
+ if(confirm("Permanently clear all paper-trading records in this browser?")){
+  trades=[];save();$("message").textContent="Paper ledger cleared.";
+ }
+}
+render();
+</script>
+</body>
+</html>
