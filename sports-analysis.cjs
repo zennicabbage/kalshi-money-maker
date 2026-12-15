@@ -2,7 +2,7 @@ const MONTHS = {JAN:"01",FEB:"02",MAR:"03",APR:"04",MAY:"05",JUN:"06",JUL:"07",A
 const LEAGUES = {
   NBA:["basketball","nba"], WNBA:["basketball","wnba"], NFL:["football","nfl"],
   NHL:["hockey","nhl"], "College Basketball":["basketball","mens-college-basketball"],
-  NCAAW:["basketball","womens-college-basketball"]
+  NCAAW:["basketball","womens-college-basketball"], "College Football":["football","college-football"]
 };
 const cache = new Map();
 function dateFromTicker(ticker) {
@@ -63,12 +63,26 @@ function estimateFor(item, events) {
     const homeEdge=a===home ? 0.12 : a===away ? -0.12 : 0;
     const pA=Math.max(0.05,Math.min(0.95,sigmoid(3.2*(strengthA-strengthB)+homeEdge)));
     const selection=norm(item.selection || item.displaySelection || "");
+    const yesSelection=norm(item.yesSelection || "");
     const teamA=norm(a.team?.displayName), teamB=norm(b.team?.displayName);
-    let selectedP=null, selectedTeam="";
-    if (selection && (selection.includes(teamA) || teamA.includes(selection))) { selectedP=pA; selectedTeam=a.team.displayName; }
-    else if (selection && (selection.includes(teamB) || teamB.includes(selection))) { selectedP=1-pA; selectedTeam=b.team.displayName; }
-    else if (item.side==="YES" && item.marketType==="moneyline") selectedP=pA;
-    if (selectedP===null) return null;
+    const matches=(text,team)=>Boolean(text && team && (
+      text===team || (team.length>=4 && text.includes(team)) ||
+      (text.length>=4 && team.includes(text))
+    ));
+    const directA=matches(selection,teamA), directB=matches(selection,teamB);
+    let selected=null;
+    if (directA !== directB) selected=directA ? a : b;
+    if (!selected) {
+      const yesA=matches(yesSelection,teamA), yesB=matches(yesSelection,teamB);
+      if (yesA !== yesB) {
+        const yesTeam=yesA ? a : b;
+        selected=String(item.side || "YES").toUpperCase()==="NO"
+          ? (yesTeam===a ? b : a) : yesTeam;
+      }
+    }
+    if (!selected) return null;
+    const selectedP=selected===a ? pA : 1-pA;
+    const selectedTeam=selected.team?.displayName || "";
     return {
       probability:Math.round(selectedP*1000)/10,
       opponent:selectedTeam===a.team.displayName?b.team.displayName:a.team.displayName,
