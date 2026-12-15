@@ -303,6 +303,7 @@ app.get("/healthz", (req, res) => res.json({ status: "ok" }));
 
 // KALSHI_BACKGROUND_INTELLIGENCE
 require("./background-intelligence.cjs")(app);
+require("./sports-analysis.cjs")(app);
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Backend running on port ${PORT}`);
