@@ -24,7 +24,7 @@ button{cursor:pointer}
 <select id="sport">
 <option value="Mixed">Mixed sports</option>
 <option value="Basketball">Basketball (NBA/WNBA)</option>
-<option value="Football">NFL</option>
+<option value="NFL">NFL</option><option value="College Football">College Football</option>
 <option value="Hockey">NHL</option>
 <option value="ATP">Tennis — ATP</option>
 <option value="WTA">Tennis — WTA</option>
@@ -171,7 +171,8 @@ if(/\batp\b|men.s tennis|tennis/.test(s))return "ATP";
 if(/ncaaw|women.s college basketball/.test(s))return "NCAAW";
 if(/ncaab|ncaa|college basketball|march madness/.test(s))return "College Basketball";
 if(/\bnhl\b|hockey/.test(s))return "Hockey";
-if(/\bnfl\b|football|touchdown|passing yards|rushing yards/.test(s))return "Football";
+if(/ncaaf|college football/.test(s))return "College Football";
+if(/\bnfl\b|football|touchdown|passing yards|rushing yards/.test(s))return "NFL";
 if(/\bnba\b|\bwnba\b|basketball/.test(s))return "Basketball";
 return "";
 }
@@ -406,15 +407,15 @@ function getCandidates(mode){
       if(seen.has(identity)) continue;
       if(strategy==="Upset Detector" && (chosen.price<15 || chosen.price>49)) continue;
 
-      const selection = chosen.side==="YES"
-        ? (m.yes_sub_title || title)
-        : (m.no_sub_title || title);
+      const yesSelection = m.yes_sub_title || title;
+    const noSelection = m.no_sub_title || title;
+    const selection = chosen.side==="YES" ? yesSelection : noSelection;
 
       out.push({
         playerTeam:getVerifiedPlayerTeam(m,e),
         teamVerified:!!getVerifiedPlayerTeam(m,e),
         displaySelection:selection || title || "Selection details unavailable",
-        ticker,title,selection,sport:sp,competition:sp,eventTitle,
+        ticker,title,selection,yesSelection,noSelection,sport:sp,competition:sp,eventTitle,
         matchup:eventTitle || "Matchup details loading",
         marketTitle:title,league:sp,
         eventTicker:m.event_ticker || e.event_ticker || ticker,
@@ -464,6 +465,7 @@ async function generate(){
     if(t.startsWith("KXNFL")) return "NFL";
     if(t.startsWith("KXNHL")) return "NHL";
     if(t.startsWith("KXNCAAW")) return "NCAAW";
+    if(t.startsWith("KXNCAAF")) return "College Football";
     if(t.startsWith("KXNCAAB") || t.startsWith("KXNCAAM")) return "College Basketball";
     return "";
   };
@@ -473,7 +475,8 @@ async function generate(){
       body:JSON.stringify({markets:candidates.slice(0,100).map(c=>({
         ticker:c.ticker,league:leagueFor(c.ticker),sport:c.sport,
         eventTitle:c.eventTitle,matchup:c.matchup,selection:c.selection,
-        displaySelection:c.displaySelection,title:c.title,side:c.side
+        displaySelection:c.displaySelection,title:c.title,side:c.side,
+        yesSelection:c.yesSelection,noSelection:c.noSelection
       }))})
     });
     if(!response.ok) throw new Error("Matchup analysis unavailable");
