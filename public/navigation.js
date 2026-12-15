@@ -6,7 +6,7 @@
     ["SCANNER", "/scanner.html"],
     ["PARLAYS", "/parlays.html"],
     ["QUICK ADD", "/quick-add.html"],
-    ["GENERATOR", "/paper.html"]
+    ["GENERATOR", "/generator.html"]
   ];
 
   const style = document.createElement("style");
@@ -52,4 +52,3 @@
   }
 })();
 
-document.body.insertAdjacentHTML("beforeend", '<a href="/generator.html">GENERATOR</a>');
