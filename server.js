@@ -11,10 +11,21 @@ if (!process.env.SESSION_SECRET || !process.env.PIN_HASH) {
 }
 
 const app = express();
-const PORT = 3001;
+const PORT = Number(process.env.PORT) || 3001;
 
 app.set("trust proxy", 1);
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"], baseUri: ["'self'"],
+      fontSrc: ["'self'", "https:", "data:"], imgSrc: ["'self'", "data:", "https:"],
+      scriptSrc: ["'self'", "'unsafe-inline'"], styleSrc: ["'self'", "'unsafe-inline'"],
+      connectSrc: ["'self'", "https://external-api.kalshi.com", "https://api.elections.kalshi.com"],
+      objectSrc: ["'none'"], frameAncestors: ["'none'"],
+      upgradeInsecureRequests: process.env.NODE_ENV === "production" ? [] : null
+    }
+  }
+}));
 app.use(express.json({ limit: "10kb" }));
 
 app.use(session({
@@ -282,6 +293,13 @@ app.get("/api/event/:ticker", async (req, res) => {
   }
 });
 
+
+// Serve the production-built phone-friendly app.
+const path = require("path");
+const publicDir = path.join(__dirname, "dist");
+app.use(express.static(publicDir, { index: false }));
+app.get("/", (req, res) => res.sendFile(path.join(publicDir, "home.html")));
+app.get("/healthz", (req, res) => res.json({ status: "ok" }));
 
 // KALSHI_BACKGROUND_INTELLIGENCE
 require("./background-intelligence.cjs")(app);
