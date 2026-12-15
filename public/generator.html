@@ -381,7 +381,7 @@ function getCandidates(mode){
     if(mode!=="Mixed" && mode!=="Tennis" && sp!==mode) continue;
 
     const ticker = m.ticker;
-    if(!ticker || seen.has(ticker)) continue;
+    if(!ticker) continue;
 
     const y = price(m,"YES");
     const n = price(m,"NO");
@@ -395,44 +395,38 @@ function getCandidates(mode){
       ? {side:"YES",price:y}
       : {side:"NO",price:n};
 
-    let chosen = (strategy==="Upset Detector" || strategy.toLowerCase().includes("high payout")) ? underdog : favorite;
-
-    if(strategy==="Upset Detector" &&
-       (chosen.price<15 || chosen.price>49)) continue;
+    const choices = strategy==="Upset Detector" ? [underdog] :
+      strategy.toLowerCase().includes("high payout") ? [underdog] : [favorite,underdog];
 
     const title = m.title || m.subtitle || ticker;
     const eventTitle = e.title || m.event_title || m.event_ticker || "";
 
-    const selection = chosen.side==="YES"
-      ? (m.yes_sub_title || title)
-      : (m.no_sub_title || title);
+    for(const chosen of choices) {
+      const identity=ticker+"|"+chosen.side;
+      if(seen.has(identity)) continue;
+      if(strategy==="Upset Detector" && (chosen.price<15 || chosen.price>49)) continue;
 
-    out.push({
-playerTeam:getVerifiedPlayerTeam(m,e),
-teamVerified:!!getVerifiedPlayerTeam(m,e),
-displaySelection:selection || title || "Selection details unavailable",
-      ticker,
-      title,
-      selection,
-      sport:sp,
-      competition:sp,
-      eventTitle,
-      matchup:eventTitle || "Matchup details loading",
-marketTitle:title,
-league:sp,
-eventTicker:m.event_ticker || e.event_ticker || ticker,
-matchupVerified:!!eventTitle,
-      side:chosen.side,
-      price:chosen.price,
-      impliedProbability:chosen.price,
-      candidateType:strategy==="Upset Detector" ?
-        "Underdog watch" : "Favorite",
-      volume:Number(m.volume_fp || m.volume_24h_fp ||
-        m.open_interest_fp || 0),
-      event:m.event_ticker || e.event_ticker || ticker
-    });
+      const selection = chosen.side==="YES"
+        ? (m.yes_sub_title || title)
+        : (m.no_sub_title || title);
 
-    seen.add(ticker);
+      out.push({
+        playerTeam:getVerifiedPlayerTeam(m,e),
+        teamVerified:!!getVerifiedPlayerTeam(m,e),
+        displaySelection:selection || title || "Selection details unavailable",
+        ticker,title,selection,sport:sp,competition:sp,eventTitle,
+        matchup:eventTitle || "Matchup details loading",
+        marketTitle:title,league:sp,
+        eventTicker:m.event_ticker || e.event_ticker || ticker,
+        matchupVerified:!!eventTitle,
+        side:chosen.side,price:chosen.price,
+        impliedProbability:chosen.price,
+        candidateType:chosen===underdog ? "Underdog watch" : "Favorite",
+        volume:Number(m.volume_fp || m.volume_24h_fp || m.open_interest_fp || 0),
+        event:m.event_ticker || e.event_ticker || ticker
+      });
+      seen.add(identity);
+    }
   }
 
   return out.sort((a,b)=>b.price-a.price);
@@ -484,7 +478,7 @@ async function generate(){
     });
     if(!response.ok) throw new Error("Matchup analysis unavailable");
     const analysis=await response.json();
-    candidates=candidates.map(c=>({...c,analysisEstimate:analysis.estimates?.[c.ticker]||null}))
+    candidates=candidates.map(c=>({...c,analysisEstimate:analysis.estimates?.[c.ticker+"|"+c.side]||null}))
       .filter(c=>c.analysisEstimate && Number(c.analysisEstimate.probability)>=target);
     $("status").textContent="Independent analysis matched "+analysis.analyzed+" markets. Applying your "+target+"% per-leg minimum.";
   } catch(error) {
