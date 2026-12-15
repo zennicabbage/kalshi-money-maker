@@ -18,7 +18,7 @@ button{cursor:pointer}
 <body>
 <main class="gen">
 <h2>Automatic Ticket Generator</h2>
-<p>Build tickets from currently open Kalshi sports markets.</p>
+<p>Build tickets using independent team matchup estimates where verified public game data is available. Unsupported markets are excluded.</p>
 <div class="panel">
 <label>Ticket type</label><br>
 <select id="sport">
@@ -36,7 +36,7 @@ button{cursor:pointer}
 <select id="size"><option value="2">2 legs</option><option value="3">3 legs</option><option value="4">4 legs</option><option value="5">5 legs</option><option value="6">6 legs</option><option value="7">7 legs</option><option value="8">8 legs</option><option value="9">9 legs</option><option value="10" selected>10 legs</option><option value="11">11 legs</option><option value="12">12 legs</option><option value="13">13 legs</option><option value="14">14 legs</option><option value="15">15 legs</option><option value="16">16 legs</option><option value="17">17 legs</option><option value="18">18 legs</option><option value="19">19 legs</option><option value="20">20 legs</option><option value="21">21 legs</option><option value="22">22 legs</option><option value="23">23 legs</option><option value="24">24 legs</option><option value="25">25 legs</option><option value="26">26 legs</option><option value="27">27 legs</option><option value="28">28 legs</option><option value="29">29 legs</option><option value="30">30 legs</option><option value="31">31 legs</option><option value="32">32 legs</option><option value="33">33 legs</option><option value="34">34 legs</option><option value="35">35 legs</option><option value="36">36 legs</option><option value="37">37 legs</option><option value="38">38 legs</option><option value="39">39 legs</option><option value="40">40 legs</option><option value="41">41 legs</option><option value="42">42 legs</option><option value="43">43 legs</option><option value="44">44 legs</option><option value="45">45 legs</option></select><br>
 <label>Stake amount ($)</label><br>
 <input id="stake" type="number" min="1" max="100000" step="1" value="10"><br>
-<label>Preferred combined probability: <span id="targetValue">75%</span></label><br>
+<label>Minimum independent probability per leg: <span id="targetValue">75%</span></label><br>
 <input id="target" type="range" min="1" max="99" value="75"
  oninput="document.getElementById('targetValue').textContent=this.value+'%'"><br>
 <label>Generation strategy</label><br>
@@ -442,12 +442,12 @@ matchupVerified:!!eventTitle,
 
 function renderTicket(t){
 $("output").innerHTML=`<div class="ticket"><h3>${esc(t.name)}</h3>
-<p>${t.legs.length} selections · Illustrative combined probability: ${t.probability.toFixed(4)}%</p>
-${t.legs.map(l=>`<div class="leg"><b>${esc(l.sport)} — ${esc(l.side)}</b><br>${esc(l.title)}<br><span class="small">${esc(l.ticker)} · Ask ${l.price.toFixed(1)}¢</span></div>`).join("")}
-<p class="warn">Screening candidate only. Independent injury, lineup, recent-form, matchup and tennis-surface research has not yet been verified. Combined probability assumes independent legs.</p>
+<p>${t.legs.length} selections · Independent model combined estimate: ${t.probability.toFixed(4)}% · Kalshi implied: ${Number(t.marketProbability||0).toFixed(4)}%</p>
+${t.legs.map(l=>`<div class="leg"><b>${esc(l.sport)} — ${esc(l.side)}</b><br>${esc(l.title)}<br><span class="small">${esc(l.ticker)} · Kalshi ask ${l.price.toFixed(1)}¢ · Independent estimate ${Number(l.analysisEstimate?.probability||0).toFixed(1)}%</span></div>`).join("")}
+<p class="warn">Experimental team-record model only. It uses season and recent records when ESPN matchup data matches; it does not account for injuries, lineups, rest, weather or tennis surface. Combined estimate assumes independent legs and is not a guarantee.</p>
 <button onclick="saveTicket('${t.id}')">SAVE TICKET</button></div>`;
 }
-function generate(){
+async function generate(){
   const mode = $("sport").value;
   const requested = Number($("size").value);
   const stake = Math.max(0, Number($("stake").value) || 10);
@@ -462,8 +462,38 @@ function generate(){
     Number(c.price) <= 100
   );
 
+  $("status").textContent = "Checking independent matchup data and recent team records...";
+  const leagueFor = ticker => {
+    const t=String(ticker||"").toUpperCase();
+    if(t.startsWith("KXNBA")) return "NBA";
+    if(t.startsWith("KXWNBA")) return "WNBA";
+    if(t.startsWith("KXNFL")) return "NFL";
+    if(t.startsWith("KXNHL")) return "NHL";
+    if(t.startsWith("KXNCAAW")) return "NCAAW";
+    if(t.startsWith("KXNCAAB") || t.startsWith("KXNCAAM")) return "College Basketball";
+    return "";
+  };
+  try {
+    const response=await fetch("/api/analysis/markets",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({markets:candidates.map(c=>({
+        ticker:c.ticker,league:leagueFor(c.ticker),sport:c.sport,
+        eventTitle:c.eventTitle,matchup:c.matchup,selection:c.selection,
+        displaySelection:c.displaySelection,title:c.title,side:c.side
+      }))})
+    });
+    if(!response.ok) throw new Error("Matchup analysis unavailable");
+    const analysis=await response.json();
+    candidates=candidates.map(c=>({...c,analysisEstimate:analysis.estimates?.[c.ticker]||null}))
+      .filter(c=>c.analysisEstimate && Number(c.analysisEstimate.probability)>=target);
+    $("status").textContent="Independent analysis matched "+analysis.analyzed+" markets. Applying your "+target+"% per-leg minimum.";
+  } catch(error) {
+    $("status").textContent="Independent matchup analysis unavailable. No ticket generated; try again later.";
+    return;
+  }
+
   if (!candidates.length) {
-    $("status").textContent = "No eligible markets found. Try refreshing markets.";
+    $("status").textContent = "No markets met the independent "+target+"% per-leg threshold with matched team records. Try a lower threshold or another sport.";
     return;
   }
 
@@ -488,10 +518,10 @@ function generate(){
 
   // Keep strategy preferences, but randomize the candidate order.
   if (strategy.toLowerCase().includes("high probability")) {
-    candidates.sort((a,b) => Number(b.price) - Number(a.price));
+    candidates.sort((a,b) => Number(b.analysisEstimate.probability) - Number(a.analysisEstimate.probability));
   } else if (strategy.toLowerCase().includes("high payout") ||
              strategy.toLowerCase().includes("upset")) {
-    candidates.sort((a,b) => Number(a.price) - Number(b.price));
+    candidates.sort((a,b) => (Number(b.analysisEstimate.probability)-Number(b.price)) - (Number(a.analysisEstimate.probability)-Number(a.price)));
   } else {
     candidates.sort((a,b) => Number(b.price) - Number(a.price));
   }
@@ -531,8 +561,9 @@ function generate(){
   }
 
   const probability = selected.reduce(
-    (value, leg) => value * (Number(leg.price) / 100), 1
+    (value, leg) => value * (Number(leg.analysisEstimate.probability) / 100), 1
   ) * 100;
+  const marketProbability = selected.reduce((value,leg)=>value*(Number(leg.price)/100),1)*100;
 
   const ticket = {
     id: "auto_" + Date.now(),
@@ -541,6 +572,7 @@ function generate(){
     sport: mode,
     legs: selected,
     probability: probability,
+    marketProbability: marketProbability,
     stake: stake,
     target: target,
     strategy: strategy
@@ -557,20 +589,19 @@ function generate(){
 
   const gross = probability > 0 ? stake / (probability / 100) : 0;
   const profit = gross - stake;
-  const targetText = probability >= target
-    ? "Preferred target reached."
-    : "Below preferred target; ticket still generated.";
+  const targetText = "Every selected leg met the independent "+target+"% minimum.";
 
   $("output").insertAdjacentHTML("afterbegin",
     '<div class="panel"><b>Ticket estimate</b>' +
     '<p>Stake: $' + stake.toFixed(2) +
-    '<br>Combined price-based estimate: ' + probability.toFixed(4) + '%' +
-    '<br>Preferred target: ' + target + '%' +
+    '<br>Combined independent model estimate: ' + probability.toFixed(4) + '%' +
+    '<br>Combined Kalshi price-implied estimate: ' + marketProbability.toFixed(4) + '%' +
+    '<br>Minimum independent probability per leg: ' + target + '%' +
     '<br>Strategy: ' + strategy +
     '<br>Theoretical gross-return illustration: $' + gross.toFixed(2) +
     '<br>Theoretical profit illustration: $' + profit.toFixed(2) +
     '</p><small>' + targetText +
-    ' These are mathematical illustrations, not guaranteed payouts. Actual Kalshi contract costs, fees, and settlement determine returns.</small></div>'
+    ' Independent estimates are experimental and team-record based, not injury-adjusted. Combined probabilities assume independent legs. Actual fees and settlement affect returns.</small></div>'
   );
 
   $("status").textContent =
