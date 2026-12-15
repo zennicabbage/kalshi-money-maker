@@ -395,7 +395,7 @@ function getCandidates(mode){
       ? {side:"YES",price:y}
       : {side:"NO",price:n};
 
-    let chosen = strategy==="Upset Detector" ? underdog : favorite;
+    let chosen = (strategy==="Upset Detector" || strategy.toLowerCase().includes("high payout")) ? underdog : favorite;
 
     if(strategy==="Upset Detector" &&
        (chosen.price<15 || chosen.price>49)) continue;
