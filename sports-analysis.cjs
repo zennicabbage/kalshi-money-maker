@@ -43,6 +43,7 @@ async function scoreboard(sport,date) {
   return events;
 }
 function estimateFor(item, events) {
+  if (/\b(over|under|points?|rebounds?|assists?|threes?|three pointers?|yards?|touchdowns?|goals?|shots?|strikeouts?|sets?)\b/i.test(String(item.title||"")+" "+String(item.selection||""))) return null;
   const title=item.eventTitle || item.matchup || "";
   const teams=title.split(/\s+(?:at|vs\.?|versus)\s+/i);
   if (teams.length<2) return null;
