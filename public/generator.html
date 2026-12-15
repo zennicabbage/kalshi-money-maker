@@ -546,7 +546,20 @@ async function generate(){
     [freshPool[i], freshPool[j]] = [freshPool[j], freshPool[i]];
   }
 
-  const selected = freshPool.slice(0, requested);
+  // Never put two outcomes from the same event into one ticket.
+  // This prevents mutually exclusive YES/NO sides and same-game correlation.
+  const selected = [];
+  const usedTickers = new Set();
+  const usedEvents = new Set();
+  for (const candidate of freshPool) {
+    const ticker = String(candidate.ticker || "");
+    const eventKey = String(candidate.event || candidate.eventTicker || ticker);
+    if (!ticker || usedTickers.has(ticker) || usedEvents.has(eventKey)) continue;
+    selected.push(candidate);
+    usedTickers.add(ticker);
+    usedEvents.add(eventKey);
+    if (selected.length >= requested) break;
+  }
 
   if (!selected.length) {
     $("status").textContent = "No selections could be generated.";
