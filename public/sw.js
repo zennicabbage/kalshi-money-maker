@@ -1,4 +1,4 @@
-const CACHE = "kalshi-maker-v2";
+const CACHE = "kalshi-maker-v3";
 const FILES = [
   "/home.html",
   "/markets.html",
