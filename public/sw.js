@@ -1,9 +1,12 @@
-const CACHE = "kalshi-maker-v1";
+const CACHE = "kalshi-maker-v2";
 const FILES = [
   "/home.html",
   "/markets.html",
   "/scanner.html",
   "/paper.html",
+  "/parlays.html",
+  "/quick-add.html",
+  "/generator.html",
   "/style.css",
   "/manifest.json",
   "/app-icon.svg"
