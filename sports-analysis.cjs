@@ -100,7 +100,7 @@ module.exports=function installSportsAnalysis(app) {
         const events=await scoreboard(group.league,group.date);
         for(const item of group.items) {
           const estimate=estimateFor(item,events);
-          if(estimate) results[item.ticker]=estimate;
+          if(estimate) results[item.ticker+"|"+String(item.side||"")]=estimate;
         }
       } catch(error) {
         console.warn("[Sports analysis]",key,error.message);
