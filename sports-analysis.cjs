@@ -26,7 +26,11 @@ function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g," 
 function sameTeam(a,b) {
   const x=norm(a), y=norm(b);
   if (!x || !y) return false;
-  return x===y || x.includes(y) || y.includes(x) || x.split(" ").some(t=>t.length>3 && y.split(" ").includes(t));
+  if (x===y || x.includes(y) || y.includes(x)) return true;
+  // Match on the distinctive final team-name word, not shared city/state words.
+  const lastX=x.split(" ").filter(Boolean).at(-1);
+  const lastY=y.split(" ").filter(Boolean).at(-1);
+  return Boolean(lastX && lastY && lastX.length>=4 && lastX===lastY);
 }
 function sigmoid(x) { return 1/(1+Math.exp(-x)); }
 async function scoreboard(sport,date) {
