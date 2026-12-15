@@ -476,7 +476,7 @@ async function generate(){
   try {
     const response=await fetch("/api/analysis/markets",{
       method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({markets:candidates.map(c=>({
+      body:JSON.stringify({markets:candidates.slice(0,100).map(c=>({
         ticker:c.ticker,league:leagueFor(c.ticker),sport:c.sport,
         eventTitle:c.eventTitle,matchup:c.matchup,selection:c.selection,
         displaySelection:c.displaySelection,title:c.title,side:c.side
@@ -523,7 +523,7 @@ async function generate(){
              strategy.toLowerCase().includes("upset")) {
     candidates.sort((a,b) => (Number(b.analysisEstimate.probability)-Number(b.price)) - (Number(a.analysisEstimate.probability)-Number(a.price)));
   } else {
-    candidates.sort((a,b) => Number(b.price) - Number(a.price));
+    candidates.sort((a,b) => (Number(b.analysisEstimate.probability)-Number(b.price)) - (Number(a.analysisEstimate.probability)-Number(a.price)));
   }
 
   // Balanced mode samples a wider group; other strategies favor their ranking.
@@ -533,11 +533,7 @@ async function generate(){
   );
   let pool = candidates.slice(0, poolSize);
 
-  // For high-payout / upset strategies, use the lower-priced end.
-  if (strategy.toLowerCase().includes("high payout") ||
-      strategy.toLowerCase().includes("upset")) {
-    pool = candidates.slice(-poolSize);
-  }
+  // Keep the highest-ranked model candidates for every strategy.
 
   const recentKeys = new Set(history.flat());
   let freshPool = pool.filter(c => !recentKeys.has(keyOf(c)));
