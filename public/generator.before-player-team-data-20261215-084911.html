@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ticket Generator</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+.gen{max-width:850px;margin:auto;padding:16px}
+.panel,.ticket{background:var(--card,#fff);border:1px solid #e5c7d5;border-radius:14px;padding:15px;margin:12px 0}
+select,button{padding:12px;border-radius:9px;margin:5px;max-width:100%}
+button{cursor:pointer}
+.small{font-size:12px;opacity:.75;overflow-wrap:anywhere}
+.leg{padding:9px;border-bottom:1px solid #ddd}
+.warn{font-size:12px;color:#98602e}
+</style>
+</head>
+<body>
+<main class="gen">
+<h2>Automatic Ticket Generator</h2>
+<p>Build tickets from currently open Kalshi sports markets.</p>
+<div class="panel">
+<label>Ticket type</label><br>
+<select id="sport">
+<option value="Mixed">Mixed sports</option>
+<option value="Basketball">Basketball (NBA/WNBA)</option>
+<option value="Football">NFL</option>
+<option value="Hockey">NHL</option>
+<option value="ATP">Tennis — ATP</option>
+<option value="WTA">Tennis — WTA</option>
+<option value="Tennis">All tennis</option>
+<option value="College Basketball">Men's college basketball</option>
+<option value="NCAAW">Women's college basketball</option>
+</select><br>
+<label>Ticket size</label><br>
+<select id="size"><option value="2">2 legs</option><option value="3">3 legs</option><option value="4">4 legs</option><option value="5">5 legs</option><option value="6">6 legs</option><option value="7">7 legs</option><option value="8">8 legs</option><option value="9">9 legs</option><option value="10" selected>10 legs</option><option value="11">11 legs</option><option value="12">12 legs</option><option value="13">13 legs</option><option value="14">14 legs</option><option value="15">15 legs</option><option value="16">16 legs</option><option value="17">17 legs</option><option value="18">18 legs</option><option value="19">19 legs</option><option value="20">20 legs</option><option value="21">21 legs</option><option value="22">22 legs</option><option value="23">23 legs</option><option value="24">24 legs</option><option value="25">25 legs</option><option value="26">26 legs</option><option value="27">27 legs</option><option value="28">28 legs</option><option value="29">29 legs</option><option value="30">30 legs</option><option value="31">31 legs</option><option value="32">32 legs</option><option value="33">33 legs</option><option value="34">34 legs</option><option value="35">35 legs</option><option value="36">36 legs</option><option value="37">37 legs</option><option value="38">38 legs</option><option value="39">39 legs</option><option value="40">40 legs</option><option value="41">41 legs</option><option value="42">42 legs</option><option value="43">43 legs</option><option value="44">44 legs</option><option value="45">45 legs</option></select><br>
+<label>Stake amount ($)</label><br>
+<input id="stake" type="number" min="1" max="100000" step="1" value="10"><br>
+<label>Preferred combined probability: <span id="targetValue">75%</span></label><br>
+<input id="target" type="range" min="1" max="99" value="75"
+ oninput="document.getElementById('targetValue').textContent=this.value+'%'"><br>
+<label>Generation strategy</label><br>
+<select id="strategy">
+<option value="Balanced" selected>Balanced</option>
+<option value="High probability">High probability</option>
+<option value="High payout">High payout potential</option>
+</select><br>
+
+<button id="generate">GENERATE TICKET</button>
+<button id="refresh">REFRESH MARKETS</button>
+<p id="status">Ready to load markets.</p>
+</div>
+<div id="output"></div>
+<h3>Saved Generator Tickets</h3>
+<div id="saved"></div>
+</main>
+<script src="/navigation.js">
+(function(){
+  function installSmartControls(){
+    const sport = document.getElementById("sport");
+    if(!sport || document.getElementById("km-smart-controls")) return;
+
+    sport.insertAdjacentHTML("afterend",`
+<div id="km-smart-controls" style="
+  margin:14px 0;padding:14px;border-radius:14px;
+  background:#fff0f5;border:1px solid #e6b5c8;color:#34202b;">
+  <b style="display:block;margin-bottom:9px;">SMART TICKET STRATEGY</b>
+  <select id="km-strategy" style="
+    width:100%;padding:12px;border-radius:9px;
+    border:1px solid #c99aaa;background:white;">
+    <option>High Probability</option>
+    <option>Balanced</option>
+    <option>Upset Detector</option>
+  </select>
+  <p id="km-strategy-description" style="font-size:13px;margin:9px 0 0;">
+    Prioritizes the higher-probability outcome using Kalshi prices.
+  </p>
+  <p style="font-size:12px;margin:7px 0 0;">
+    Market-implied screening only. Underdogs are not verified upset predictions.
+  </p>
+</div>
+`);
+
+    const selector = document.getElementById("km-strategy");
+    const description = document.getElementById("km-strategy-description");
+
+    selector.addEventListener("change",function(){
+      window.kmStrategyMode = this.value;
+
+      const descriptions = {
+        "High Probability":
+          "Prioritizes the higher-probability outcome using Kalshi prices.",
+        "Balanced":
+          "Prioritizes favorites while allowing a broader range of selections.",
+        "Upset Detector":
+          "Shows underdog outcomes priced between 15¢ and 49¢ for further research."
+      };
+
+      description.textContent = descriptions[this.value];
+
+      const status = document.getElementById("status");
+      if(status) status.textContent =
+        "Strategy changed. Press Generate Ticket to scan again.";
+    });
+
+    window.kmStrategyMode = selector.value;
+  }
+
+  if(document.readyState==="loading"){
+    document.addEventListener("DOMContentLoaded",installSmartControls);
+  } else {
+    installSmartControls();
+  }
+})();
+
+
+const kmOriginalRenderTicket = renderTicket;
+
+renderTicket = function(t){
+  kmOriginalRenderTicket(t);
+
+  const legs=document.querySelectorAll("#output .leg");
+
+  legs.forEach((element,index)=>{
+    const leg=t.legs[index];
+    if(!leg) return;
+
+    const heading=element.querySelector("b");
+    if(heading){
+      heading.textContent =
+        (leg.competition || leg.sport || "SPORT") +
+        " · " +
+        (leg.matchup || leg.eventTitle || leg.event || "Event details unavailable");
+    }
+
+    const detail=document.createElement("div");
+    detail.style.cssText="font-size:14px;margin-top:5px;font-weight:600;";
+    detail.textContent=leg.selection || leg.title || leg.ticker;
+
+    if(heading){
+      heading.insertAdjacentElement("afterend",detail);
+    }
+  });
+};
+
+// Marker used to prevent installing this wrapper twice
+const kmDetailedTicketRenderer = true;
+
+</script>
+<script>
+const STORE="kalshi_auto_candidates_v1";
+let markets=[];
+const $=id=>document.getElementById(id);
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function sportText(e,m){
+return [e.title,e.sub_title,e.category,e.series_ticker,e.event_ticker,m.title,m.subtitle,m.ticker].filter(Boolean).join(" ").toLowerCase();
+}
+function classify(e,m){
+const code=String(m.ticker||m.event_ticker||"").toUpperCase();
+if(/^KXWTA/.test(code))return "WTA";
+if(/^KXATP/.test(code))return "ATP";
+if(/^KXNCAAW/.test(code))return "NCAAW";
+if(/^KXNCAAB|^KXNCAAM/.test(code))return "College Basketball";
+if(/^KXNHL/.test(code))return "Hockey";
+if(/^KXNCAAF/.test(code))return "College Football";
+if(/^KXNFL/.test(code))return "NFL";
+if(/^KXNBA|^KXWNBA/.test(code))return "Basketball";
+const s=sportText(e,m);
+if(/\bwta\b|women.s tennis/.test(s))return "WTA";
+if(/\batp\b|men.s tennis|tennis/.test(s))return "ATP";
+if(/ncaaw|women.s college basketball/.test(s))return "NCAAW";
+if(/ncaab|ncaa|college basketball|march madness/.test(s))return "College Basketball";
+if(/\bnhl\b|hockey/.test(s))return "Hockey";
+if(/\bnfl\b|football|touchdown|passing yards|rushing yards/.test(s))return "Football";
+if(/\bnba\b|\bwnba\b|basketball/.test(s))return "Basketball";
+return "";
+}
+function price(m,side){
+let v=m[side.toLowerCase()+"_ask_dollars"];
+if(v===undefined||v===null)v=m[side.toLowerCase()+"_ask"];
+if(v===undefined||v===null)return null;
+v=Number(v);
+if(!Number.isFinite(v)||v<=0)return null;
+if(v<=1)v*=100;
+return v<=100?v:null;
+}
+
+
+async function loadMarkets(){
+  $("status").textContent = "Loading Kalshi markets and event details...";
+
+  try {
+    const response = await fetch("/api/sports-markets");
+    const data = await response.json();
+
+    if(!response.ok) throw Error(data.error || "Market request failed");
+
+    const raw = (data.markets || []).map(x => x.market || x);
+    const lookup = new Map();
+
+    raw.forEach(m => {
+      if(m.ticker) lookup.set(m.ticker,m);
+    });
+
+    const direct = raw.filter(m =>
+      !String(m.ticker || "").startsWith("KXMVECROSSCATEGORY")
+    ).map(m => ({
+      eventInfo:{
+        title:m.event_title || "",
+        event_ticker:m.event_ticker || "",
+        series_ticker:m.series_ticker || ""
+      },
+      market:m
+    }));
+
+    const refs = new Map();
+
+    for(const bundle of raw){
+      let legs = bundle.mve_selected_legs || [];
+
+      if(typeof legs==="string"){
+        try { legs=JSON.parse(legs); } catch(e) { legs=[]; }
+      }
+
+      if(!Array.isArray(legs)) continue;
+
+      for(const leg of legs){
+        if(leg.market_ticker && !refs.has(leg.market_ticker)){
+          refs.set(leg.market_ticker,{
+            side:String(leg.side || "YES").toUpperCase(),
+            event:leg.event_ticker || bundle.event_ticker || ""
+          });
+        }
+      }
+    }
+
+    const tickers=[...refs.keys()].slice(0,600);
+    let expanded=[];
+    let index=0;
+
+    async function worker(){
+      while(index<tickers.length){
+        const ticker=tickers[index++];
+        let market=lookup.get(ticker);
+
+        if(!market){
+          try {
+            const r=await fetch("/api/market/"+encodeURIComponent(ticker));
+            if(!r.ok) continue;
+            market=(await r.json()).market;
+          } catch(e) { continue; }
+        }
+
+        if(!market || !market.ticker) continue;
+
+        const ref=refs.get(ticker);
+
+        expanded.push({
+          eventInfo:{
+            title:market.event_title || "",
+            event_ticker:ref.event || market.event_ticker || "",
+            series_ticker:market.series_ticker || ""
+          },
+          market,
+          selectedSide:ref.side
+        });
+      }
+    }
+
+    await Promise.all(Array.from({length:8},()=>worker()));
+
+    markets=direct.concat(expanded);
+
+    // Fetch actual event titles, including team matchups
+    const eventTickers=[...new Set(
+      markets.map(x=>x.eventInfo.event_ticker).filter(Boolean)
+    )].slice(0,250);
+
+    let eventIndex=0;
+
+    async function eventWorker(){
+      while(eventIndex<eventTickers.length){
+        const ticker=eventTickers[eventIndex++];
+
+        try {
+          const r=await fetch("/api/event/"+encodeURIComponent(ticker));
+          if(!r.ok) continue;
+
+          const result=await r.json();
+          const title=result.event && result.event.title;
+
+          if(title){
+            markets.forEach(item=>{
+              if(item.eventInfo.event_ticker===ticker){
+                item.eventInfo.title=title;
+              }
+            });
+          }
+        } catch(e) {}
+      }
+    }
+
+    Promise.all(Array.from({length:6},()=>eventWorker()))
+  .then(() => {
+    $("status").textContent = "Markets ready. Event details finished loading.";
+  })
+  .catch(() => {});
+
+    $("status").textContent =
+      "Loaded "+direct.length+" regular markets and "+
+      expanded.length+" individual selections. Event details are loading in the background.";
+
+  } catch(err){
+    markets=[];
+    $("status").textContent="Market feed error: "+err.message;
+  }
+}
+
+
+
+
+
+function getCandidates(mode){
+  const out = [];
+  const seen = new Set();
+  const strategy = window.kmStrategyMode || "High Probability";
+
+  for(const item of markets){
+    const m = item.market;
+    const e = item.eventInfo;
+    const sp = classify(e,m);
+
+    if(!sp) continue;
+    if(mode==="ATP" && sp!=="ATP") continue;
+    if(mode==="WTA" && sp!=="WTA") continue;
+    if(mode==="Tennis" && !["ATP","WTA"].includes(sp)) continue;
+    if(mode!=="Mixed" && mode!=="Tennis" && sp!==mode) continue;
+
+    const ticker = m.ticker;
+    if(!ticker || seen.has(ticker)) continue;
+
+    const y = price(m,"YES");
+    const n = price(m,"NO");
+    if(y<2 || y>98 || n<2 || n>98) continue;
+
+    const favorite = y>=n
+      ? {side:"YES",price:y}
+      : {side:"NO",price:n};
+
+    const underdog = y<n
+      ? {side:"YES",price:y}
+      : {side:"NO",price:n};
+
+    let chosen = strategy==="Upset Detector" ? underdog : favorite;
+
+    if(strategy==="Upset Detector" &&
+       (chosen.price<15 || chosen.price>49)) continue;
+
+    const title = m.title || m.subtitle || ticker;
+    const eventTitle = e.title || m.event_title || m.event_ticker || "";
+
+    const selection = chosen.side==="YES"
+      ? (m.yes_sub_title || title)
+      : (m.no_sub_title || title);
+
+    out.push({
+      ticker,
+      title,
+      selection,
+      sport:sp,
+      competition:sp,
+      eventTitle,
+      matchup:eventTitle || "Matchup details loading",
+marketTitle:title,
+league:sp,
+eventTicker:m.event_ticker || e.event_ticker || ticker,
+matchupVerified:!!eventTitle,
+      side:chosen.side,
+      price:chosen.price,
+      impliedProbability:chosen.price,
+      candidateType:strategy==="Upset Detector" ?
+        "Underdog watch" : "Favorite",
+      volume:Number(m.volume_fp || m.volume_24h_fp ||
+        m.open_interest_fp || 0),
+      event:m.event_ticker || e.event_ticker || ticker
+    });
+
+    seen.add(ticker);
+  }
+
+  return out.sort((a,b)=>b.price-a.price);
+}
+
+
+
+function renderTicket(t){
+$("output").innerHTML=`<div class="ticket"><h3>${esc(t.name)}</h3>
+<p>${t.legs.length} selections · Illustrative combined probability: ${t.probability.toFixed(4)}%</p>
+${t.legs.map(l=>`<div class="leg"><b>${esc(l.sport)} — ${esc(l.side)}</b><br>${esc(l.title)}<br><span class="small">${esc(l.ticker)} · Ask ${l.price.toFixed(1)}¢</span></div>`).join("")}
+<p class="warn">Screening candidate only. Independent injury, lineup, recent-form, matchup and tennis-surface research has not yet been verified. Combined probability assumes independent legs.</p>
+<button onclick="saveTicket('${t.id}')">SAVE TICKET</button></div>`;
+}
+function generate(){
+  const mode = $("sport").value;
+  const requested = Number($("size").value);
+  const stake = Math.max(0, Number($("stake").value) || 10);
+  const target = Number($("target").value) || 75;
+  const strategy = $("strategy").value;
+
+  window.kmStrategyMode = strategy;
+
+  let candidates = getCandidates(mode).filter(c =>
+    Number.isFinite(Number(c.price)) &&
+    Number(c.price) > 0 &&
+    Number(c.price) <= 100
+  );
+
+  if (!candidates.length) {
+    $("status").textContent = "No eligible markets found. Try refreshing markets.";
+    return;
+  }
+
+  // Stable identity for each underlying market selection.
+  const keyOf = c => [
+    c.ticker || c.market_ticker || c.marketTicker || "",
+    c.event || c.event_ticker || "",
+    c.matchup || "",
+    c.selection || c.title || "",
+    c.side || ""
+  ].join("|");
+
+  // Keep a short history so consecutive tickets use different legs.
+  const HISTORY_KEY = "kalshi_generator_recent_legs_v1";
+  let history = [];
+  try {
+    history = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    if (!Array.isArray(history)) history = [];
+  } catch(e) {
+    history = [];
+  }
+
+  // Keep strategy preferences, but randomize the candidate order.
+  if (strategy.toLowerCase().includes("high probability")) {
+    candidates.sort((a,b) => Number(b.price) - Number(a.price));
+  } else if (strategy.toLowerCase().includes("high payout") ||
+             strategy.toLowerCase().includes("upset")) {
+    candidates.sort((a,b) => Number(a.price) - Number(b.price));
+  } else {
+    candidates.sort((a,b) => Number(b.price) - Number(a.price));
+  }
+
+  // Balanced mode samples a wider group; other strategies favor their ranking.
+  const poolSize = Math.min(
+    candidates.length,
+    Math.max(requested, requested * 4)
+  );
+  let pool = candidates.slice(0, poolSize);
+
+  // For high-payout / upset strategies, use the lower-priced end.
+  if (strategy.toLowerCase().includes("high payout") ||
+      strategy.toLowerCase().includes("upset")) {
+    pool = candidates.slice(-poolSize);
+  }
+
+  const recentKeys = new Set(history.flat());
+  let freshPool = pool.filter(c => !recentKeys.has(keyOf(c)));
+
+  // If avoiding recent selections leaves too few, relax the history restriction.
+  if (freshPool.length < Math.min(requested, pool.length)) {
+    freshPool = pool.slice();
+  }
+
+  // Shuffle so repeated clicks do not always take the same first candidates.
+  for (let i = freshPool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [freshPool[i], freshPool[j]] = [freshPool[j], freshPool[i]];
+  }
+
+  const selected = freshPool.slice(0, requested);
+
+  if (!selected.length) {
+    $("status").textContent = "No selections could be generated.";
+    return;
+  }
+
+  const probability = selected.reduce(
+    (value, leg) => value * (Number(leg.price) / 100), 1
+  ) * 100;
+
+  const ticket = {
+    id: "auto_" + Date.now(),
+    name: mode + " Candidate (" + selected.length + " legs) - " +
+      new Date().toLocaleString(),
+    sport: mode,
+    legs: selected,
+    probability: probability,
+    stake: stake,
+    target: target,
+    strategy: strategy
+  };
+
+  // Remember the latest combinations.
+  history.unshift(selected.map(keyOf));
+  history = history.slice(0, 4);
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  } catch(e) {}
+
+  renderTicket(ticket);
+
+  const gross = probability > 0 ? stake / (probability / 100) : 0;
+  const profit = gross - stake;
+  const targetText = probability >= target
+    ? "Preferred target reached."
+    : "Below preferred target; ticket still generated.";
+
+  $("output").insertAdjacentHTML("afterbegin",
+    '<div class="panel"><b>Ticket estimate</b>' +
+    '<p>Stake: $' + stake.toFixed(2) +
+    '<br>Combined price-based estimate: ' + probability.toFixed(4) + '%' +
+    '<br>Preferred target: ' + target + '%' +
+    '<br>Strategy: ' + strategy +
+    '<br>Theoretical gross-return illustration: $' + gross.toFixed(2) +
+    '<br>Theoretical profit illustration: $' + profit.toFixed(2) +
+    '</p><small>' + targetText +
+    ' These are mathematical illustrations, not guaranteed payouts. Actual Kalshi contract costs, fees, and settlement determine returns.</small></div>'
+  );
+
+  $("status").textContent =
+    "Generated " + selected.length + " of " + requested +
+    " requested legs. Fresh combination selected. " + targetText;
+}
+
+function saveTicket(id){
+const t=window.currentTicket;
+if(!t)return;
+let saved=JSON.parse(localStorage.getItem(STORE)||"[]");
+saved.unshift(t);
+localStorage.setItem(STORE,JSON.stringify(saved));
+renderSaved();
+$("status").textContent="Ticket saved.";
+}
+function renderSaved(){
+const saved=JSON.parse(localStorage.getItem(STORE)||"[]");
+$("saved").innerHTML=saved.map(t=>`<div class="ticket"><b>${esc(t.name)}</b><p>${t.legs.length} legs · ${Number(t.probability).toFixed(4)}%</p><button onclick="openSaved('${t.id}')">OPEN</button><button onclick="deleteSaved('${t.id}')">DELETE</button></div>`).join("")||"<p>No saved candidates yet.</p>";
+}
+function openSaved(id){
+const t=JSON.parse(localStorage.getItem(STORE)||"[]").find(x=>x.id===id);
+if(t){window.currentTicket=t;renderTicket(t);}
+}
+function deleteSaved(id){
+let saved=JSON.parse(localStorage.getItem(STORE)||"[]").filter(x=>x.id!==id);
+localStorage.setItem(STORE,JSON.stringify(saved));renderSaved();
+}
+const oldRenderTicket=renderTicket;
+renderTicket=function(t){window.currentTicket=t;oldRenderTicket(t);};
+$("generate").addEventListener("click",generate);
+$("refresh").addEventListener("click",loadMarkets);
+renderSaved();
+loadMarkets();
+</script>
+</body>
+</html>

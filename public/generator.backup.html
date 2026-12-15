@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Automatic Ticket Generator</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+body{padding:16px;padding-bottom:90px}
+.panel{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:15px;margin:14px 0}
+button,select{padding:12px;border-radius:9px;margin:5px;max-width:100%}
+button{cursor:pointer}
+.ticket{border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:13px;margin:12px 0}
+.small{font-size:12px;opacity:.8}
+.good{color:#178b58}
+.warn{color:#b7791f}
+</style>
+</head>
+<body>
+<h2>Automatic Ticket Generator</h2>
+<p>Find real open Kalshi sports markets and build candidate tickets.</p>
+
+<div class="panel">
+<label>Ticket size</label><br>
+<select id="size">
+<option value="6">6 selections</option>
+<option value="10">10 selections</option>
+<option value="12">12 selections</option>
+<option value="15">15 selections</option>
+</select>
+<button onclick="generate()">SCAN & BUILD TICKETS</button>
+<p id="status" class="small">Ready to scan Kalshi markets.</p>
+</div>
+
+<div id="results"></div>
+<div class="panel">
+<h3>Saved Generator Tickets</h3>
+<div id="saved"></div>
+</div>
+
+<script src="/navigation.js"></script>
+<script>
+const STORE="kalshi_auto_candidates_v1";
+let markets=[];
+
+function price(m,side){
+ const keys=side==="YES"
+ ?["yes_ask_dollars","yes_ask","yesAsk"]
+ :["no_ask_dollars","no_ask","noAsk"];
+ for(const k of keys){
+  let v=m[k];
+  if(v!==undefined&&v!==null&&v!==""){
+   let n=Number(v);
+   if(Number.isFinite(n)&&n>0){
+    if(k.endsWith("_dollars"))return n*100;
+    return n<=1?n*100:n;
+   }
+  }
+ }
+ return null;
+}
+function sport(m){
+ const text=((m.title||"")+" "+(m.subtitle||"")+" "+(m.ticker||"")+" "+(m.event_ticker||"")).toLowerCase();
+ if(/nba|basketball|giannis|cooper flagg|scottie barnes|wnba/.test(text))return "Basketball";
+ if(/nfl|football|touchdown|passing yards|rushing yards/.test(text))return "Football";
+ if(/nhl|hockey|goals|shots on goal/.test(text))return "Hockey";
+ if(/tennis|atp|wta|set winner/.test(text))return "Tennis";
+ if(/ncaab|ncaaw|ncaa|college basketball/.test(text))return "College Basketball";
+ return "";
+}
+function esc(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+async function generate(){
+ const status=document.getElementById("status");
+ const out=document.getElementById("results");
+ status.textContent="Loading current Kalshi markets...";
+ out.innerHTML="";
+ try{
+  markets=[];
+  let cursor="";
+  for(let page=0;page<10;page++){
+   const url="/api/markets?limit=100"+(cursor?"&cursor="+encodeURIComponent(cursor):"");
+   const r=await fetch(url);
+   if(!r.ok)throw Error("Market feed returned HTTP "+r.status);
+   const data=await r.json();
+   const batch=Array.isArray(data.markets)?data.markets:[];
+   markets.push(...batch);
+   cursor=data.cursor||"";
+   if(!cursor||!batch.length)break;
+  }
+  const candidates=[];
+  const seen=new Set();
+  for(const m of markets){
+   if(m.status && !["open","active"].includes(String(m.status).toLowerCase()))continue;
+   const sp=sport(m);
+   if(!sp)continue;
+   const ticker=m.ticker||"";
+   if(!ticker||seen.has(ticker))continue;
+   const y=price(m,"YES"),n=price(m,"NO");
+   const choices=[];
+   if(y!==null&&y>=2&&y<=98)choices.push({side:"YES",price:y});
+   if(n!==null&&n>=2&&n<=98)choices.push({side:"NO",price:n});
+   if(!choices.length)continue;
+   choices.sort((a,b)=>a.price-b.price);
+   const chosen=choices[0];
+   const vol=Number(m.volume||m.volume_24h||m.open_interest||0);
+   candidates.push({
+    ticker,title:m.title||m.subtitle||ticker,sport:sp,
+    side:chosen.side,price:chosen.price,volume:vol,
+    event:m.event_ticker||ticker
+   });
+   seen.add(ticker);
+  }
+  candidates.sort((a,b)=>b.volume-a.volume);
+  const count=Number(document.getElementById("size").value);
+  if(candidates.length<count){
+   status.textContent=`Found ${candidates.length} eligible sports markets. Need ${count} for that ticket size.`;
+   if(!candidates.length)out.innerHTML="<p>No eligible markets with usable ask prices were found. Try again later.</p>";
+   return;
+  }
+  const selected=[];
+  const events=new Set();
+  for(const c of candidates){
+   if(events.has(c.event))continue;
+   selected.push(c);events.add(c.event);
+   if(selected.length===count)break;
+  }
+  if(selected.length<count){
+   status.textContent=`Only ${selected.length} distinct events were available.`;
+   return;
+  }
+  const probability=selected.reduce((v,x)=>v*x.price/100,1)*100;
+  const ticket={
+   id:"auto_"+Date.now(),name:`Auto Candidate ${new Date().toLocaleString()}`,
+   sport:"Mixed Sports",createdAt:new Date().toISOString(),
+   legs:selected,probability
+  };
+  const saved=JSON.parse(localStorage.getItem(STORE)||"[]");
+  saved.unshift(ticket);
+  localStorage.setItem(STORE,JSON.stringify(saved.slice(0,30)));
+  status.textContent=`Built and saved ${count} selections from ${markets.length} open-market results.`;
+  renderTicket(ticket);
+  renderSaved();
+ }catch(e){
+  status.textContent="Could not load markets: "+e.message;
+ }
+}
+function renderTicket(t){
+ const out=document.getElementById("results");
+ out.innerHTML=`<div class="ticket"><h3>${esc(t.name)}</h3>
+ <p>${t.legs.length} selections · Illustrative combined implied probability: ${t.probability.toFixed(4)}%</p>
+ ${t.legs.map((l,i)=>`<p><b>${i+1}. ${esc(l.sport)}</b> — ${esc(l.title)}<br>${esc(l.side)} at ${l.price.toFixed(1)}¢ · <span class="small">${esc(l.ticker)}</span></p>`).join("")}
+ <p class="warn">Market-screen candidate only. No independent injury, player-form, lineup, or matchup research has been verified. This probability assumes independence and is not a Kalshi parlay quote.</p>
+ </div>`;
+}
+function renderSaved(){
+ const saved=JSON.parse(localStorage.getItem(STORE)||"[]");
+ document.getElementById("saved").innerHTML=saved.map(t=>`
+ <div class="ticket"><b>${esc(t.name)}</b>
+ <p>${t.legs.length} selections · ${t.probability.toFixed(4)}% illustrative probability</p>
+ <button onclick="openSaved('${t.id}')">OPEN</button>
+ <button onclick="deleteSaved('${t.id}')">DELETE</button></div>
+ `).join("")||"<p>No saved candidates yet.</p>";
+}
+function openSaved(id){
+ const t=JSON.parse(localStorage.getItem(STORE)||"[]").find(x=>x.id===id);
+ if(t)renderTicket(t);
+}
+function deleteSaved(id){
+ const saved=JSON.parse(localStorage.getItem(STORE)||"[]").filter(x=>x.id!==id);
+ localStorage.setItem(STORE,JSON.stringify(saved));renderSaved();
+}
+renderSaved();
+</script>
+</body>
+</html>

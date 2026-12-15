@@ -3,7 +3,7 @@
 <head>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kalshi Money Maker</title>
-<link rel="stylesheet" href="/style.css">
+
 <style>
 .welcome{background:linear-gradient(130deg,#ffe0e9,#ffe9c9);padding:22px;border-radius:16px;margin:15px 0}
 .welcome h1{margin-top:0}
@@ -12,12 +12,16 @@
 .home-card a{display:inline-block;text-decoration:none;background:#d88a45;color:white;padding:11px 17px;border-radius:9px;font-weight:bold}
 .status{display:inline-block;background:#fff0d8;color:#85521f;padding:5px 10px;border-radius:20px;font-size:12px}
 </style>
+<link rel="stylesheet" href="/style.css?v=2">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#ffe0e9">
 </head>
 <body>
 <nav class="app-nav">
 <a href="/home.html">HOME</a>
 <a href="/markets.html">MARKETS</a>
 <a href="/scanner.html">SCANNER</a>
+<a href="/parlays.html">PARLAYS</a>
 <a href="/paper.html">PAPER TRADING</a>
 </nav>
 
@@ -54,5 +58,7 @@
 </div>
 
 <p class="muted">This version reads public market data only. It does not connect to your personal Kalshi account or place real orders.</p>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(console.error);}</script>
+<script src="/navigation.js"></script>
 </body>
 </html>

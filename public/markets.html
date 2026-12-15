@@ -15,6 +15,9 @@ button.active{background:#15803d}
 .value{font-size:17px;font-weight:bold;margin-top:4px}
 #status{margin:12px 0;color:#aab6cc}
 </style>
+<link rel="stylesheet" href="/style.css?v=2">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#ffe0e9">
 </head>
 <body>
 <h2>Kalshi Live Market Scanner</h2>
@@ -95,5 +98,7 @@ document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{
 load();
 setInterval(load,30000);
 </script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(console.error);}</script>
+<script src="/navigation.js"></script>
 </body>
 </html>

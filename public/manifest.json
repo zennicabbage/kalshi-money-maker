@@ -1,0 +1,18 @@
+{
+  "name": "Kalshi Money Maker",
+  "short_name": "Kalshi Maker",
+  "start_url": "/home.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff3f5",
+  "theme_color": "#ffe0e9",
+  "description": "Kalshi market scanner, sports ticket builder and paper trading dashboard.",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

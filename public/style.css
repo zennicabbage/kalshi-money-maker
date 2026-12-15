@@ -49,3 +49,67 @@ input,select,textarea{
 .metric,.stat{background:#fffaf3!important}
 .green,.positive{color:#16834a!important}
 .red,.negative{color:#c03945!important}
+
+/* FORCE ONE CONSISTENT THEME ON EVERY PAGE */
+html,body{
+ background:#fff3f5!important;
+ color:#382b32!important;
+}
+body{
+ background:linear-gradient(135deg,#fff0f4 0%,#fff9ed 55%,#ffeddd 100%)!important;
+ color:#382b32!important;
+}
+body *{
+ color-scheme:light;
+}
+h1,h2,h3,h4,strong,b{
+ color:#382b32!important;
+}
+p,span,label,small,.muted,.subtitle{
+ color:#76636a;
+}
+.card,.metric,.stat,.home-card{
+ background:#ffffff!important;
+ color:#382b32!important;
+ border:1px solid #efd6c5!important;
+ border-radius:14px!important;
+ box-shadow:0 3px 12px rgba(125,75,65,.07)!important;
+}
+.metric,.stat{
+ background:#fffaf3!important;
+}
+.app-nav{
+ background:#ffe8ed!important;
+ border:1px solid #f0cbd0!important;
+}
+.app-nav a{
+ background:#fffaf0!important;
+ color:#49343a!important;
+ border:1px solid #eed4b6!important;
+}
+button{
+ background:#f6d9b5!important;
+ color:#49343a!important;
+ border:1px solid #e9c49c!important;
+}
+button.active,button.primary{
+ background:#d88a45!important;
+ color:#ffffff!important;
+}
+button.loss{
+ background:#c85b60!important;
+ color:#ffffff!important;
+}
+button.neutral{
+ background:#e8d9d2!important;
+ color:#49343a!important;
+}
+input,select,textarea{
+ background:#fffdf9!important;
+ color:#382b32!important;
+ border:1px solid #e8cdbd!important;
+}
+.green,.positive{color:#16834a!important}
+.red,.negative{color:#c03945!important}
+.value,.big{color:#382b32!important}
+a{color:#a45b22}

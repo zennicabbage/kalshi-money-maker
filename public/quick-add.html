@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick Add | Kalshi Money Maker</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+body{margin:0;background:#fff7f2;color:#503a35;font-family:Arial,sans-serif}
+.wrap{max-width:850px;margin:auto;padding:18px}
+.panel{background:#fff;border:1px solid #e8d3c6;border-radius:15px;padding:18px;margin:16px 0}
+textarea{width:100%;min-height:190px;box-sizing:border-box;padding:13px;border:1px solid #d9bbaa;border-radius:10px;font-size:14px}
+button{background:#b77e83;color:white;border:0;border-radius:10px;padding:13px 18px;font-weight:bold;margin-top:12px}
+.hint{font-size:13px;color:#806b63;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h2>QUICK PARLAY ADD</h2>
+<p>Paste multiple selections below. One selection per line.</p>
+<div class="panel">
+<label><b>Paste your picks</b></label>
+<p class="hint">Format each line like this:<br>
+Game | Selection | YES or NO | Price % | Grade</p>
+<textarea id="picks" placeholder="Lakers vs Celtics | Jayson Tatum 20+ points | YES | 65 | B
+Lakers vs Celtics | LeBron James 2+ threes | YES | 72 | A
+Chiefs vs Bills | Chiefs to win | YES | 58 | C"></textarea>
+<p class="hint">Price must be entered from 1 to 99. Grade is optional (A, B, C, D, or U).</p>
+<button id="preview">CHECK PICKS</button>
+<button id="send">ADD TO PARLAY BUILDER</button>
+<p id="message" class="hint"></p>
+</div>
+<div class="panel">
+<h3>How it works</h3>
+<p class="hint">Quick Add prepares your selections and transfers them into the existing Parlay Builder. You can review and edit them there before saving your ticket. It does not place trades.</p>
+</div>
+</div>
+<script>
+let prepared = [];
+const picks = document.getElementById("picks");
+const message = document.getElementById("message");
+
+function parsePicks() {
+  const lines = picks.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const result = [];
+  for (let i=0;i<lines.length;i++) {
+    const parts = lines[i].split("|").map(x=>x.trim());
+    if (parts.length < 4 || parts.length > 5) {
+      throw new Error("Line " + (i+1) + ": use Game | Selection | YES/NO | Price | optional Grade.");
+    }
+    const [game, selection, side, rawPrice, rawGrade="U"] = parts;
+    const price = Number(rawPrice.replace("%",""));
+    const grade = rawGrade.toUpperCase();
+    if (!game || !selection || !["YES","NO"].includes(side.toUpperCase()) ||
+        !Number.isFinite(price) || price < 1 || price > 99 ||
+        !["A","B","C","D","U"].includes(grade)) {
+      throw new Error("Check line " + (i+1) + ": selection, side, price, or grade is invalid.");
+    }
+    result.push({
+      id: Date.now().toString()+"_"+i+"_"+Math.random().toString(36).slice(2),
+      game, selection, side:side.toUpperCase(), price,
+      grade, research:"Not checked", reason:""
+    });
+  }
+  if (!result.length) throw new Error("Paste at least one selection first.");
+  return result;
+}
+
+document.getElementById("preview").onclick = () => {
+  try {
+    prepared = parsePicks();
+    message.textContent = prepared.length + " picks checked. Review your lines, then add them.";
+  } catch(e) {
+    prepared = [];
+    message.textContent = e.message;
+  }
+};
+
+document.getElementById("send").onclick = () => {
+  try {
+    prepared = parsePicks();
+    localStorage.setItem("kalshi_quick_add_queue_v1", JSON.stringify(prepared));
+    location.href = "/parlays.html";
+  } catch(e) {
+    message.textContent = e.message;
+  }
+};
+</script>
+<script src="/navigation.js"></script>
+</body>
+</html>

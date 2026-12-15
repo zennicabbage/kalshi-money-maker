@@ -132,6 +132,160 @@ app.get("/api/markets", async (req, res) => {
   }
 });
 
+
+// Public Kalshi order book - read only
+app.get("/api/orderbook/:ticker", async (req, res) => {
+  const ticker = String(req.params.ticker || "");
+  const depth = Math.min(100, Math.max(1, Number(req.query.depth) || 10));
+
+  if (!/^[A-Za-z0-9_-]+$/.test(ticker)) {
+    return res.status(400).json({ error: "Invalid market ticker" });
+  }
+
+  try {
+    const url =
+      "https://external-api.kalshi.com/trade-api/v2/markets/" +
+      encodeURIComponent(ticker) +
+      "/orderbook?depth=" + depth;
+
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(10000)
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: "Kalshi order book request failed",
+        details: data
+      });
+    }
+
+    return res.json({
+      source: "Kalshi public API",
+      ticker,
+      retrievedAt: new Date().toISOString(),
+      orderbook: data.orderbook_fp || data.orderbook || {}
+    });
+  } catch (error) {
+    return res.status(502).json({
+      error: "Could not retrieve order book",
+      details: error.message
+    });
+  }
+});
+
+
+app.get("/api/events", async (req, res) => {
+  try {
+    const limit = Math.min(Number(req.query.limit) || 100, 100);
+    const params = new URLSearchParams({
+      status: "open",
+      with_nested_markets: "true",
+      limit: String(limit)
+    });
+    if (req.query.cursor) params.set("cursor", req.query.cursor);
+    const response = await fetch(
+      "https://api.elections.kalshi.com/trade-api/v2/events?" + params
+    );
+    if (!response.ok) {
+      return res.status(response.status).json({ error: "Kalshi events request failed" });
+    }
+    const data = await response.json();
+    res.json({
+      events: data.events || [],
+      cursor: data.cursor || null,
+      retrievedAt: new Date().toISOString()
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+app.get("/api/sports-markets", async (req, res) => {
+  try {
+    const all = new Map();
+    for (const status of ["open", "unopened"]) {
+      let cursor = "";
+      for (let page = 0; page < 10; page++) {
+        const params = new URLSearchParams({
+          status,
+          limit: "1000"
+        });
+        if (cursor) params.set("cursor", cursor);
+        const url = "https://api.elections.kalshi.com/trade-api/v2/markets?" + params;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Kalshi markets returned HTTP " + response.status);
+        const data = await response.json();
+        for (const market of data.markets || []) {
+          if (market.ticker) all.set(market.ticker, market);
+        }
+        cursor = data.cursor || "";
+        if (!cursor) break;
+      }
+    }
+    const markets = [...all.values()];
+    res.json({
+      source: "Kalshi public markets API",
+      count: markets.length,
+      markets,
+      retrievedAt: new Date().toISOString()
+    });
+  } catch (error) {
+    res.status(502).json({ error: error.message });
+  }
+});
+
+
+app.get("/api/market/:ticker", async (req, res) => {
+  try {
+    const ticker = encodeURIComponent(req.params.ticker);
+    const response = await fetch(
+      `https://external-api.kalshi.com/trade-api/v2/markets/${ticker}`
+    );
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: data.message || "Kalshi market lookup failed"
+      });
+    }
+
+    res.json({
+      source: "Kalshi public markets API",
+      market: data.market
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+app.get("/api/event/:ticker", async (req, res) => {
+  try {
+    const ticker = encodeURIComponent(req.params.ticker);
+    const response = await fetch(
+      `https://external-api.kalshi.com/trade-api/v2/events/${ticker}`
+    );
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: data.message || "Event lookup failed"
+      });
+    }
+
+    res.json({ event: data.event });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+// KALSHI_BACKGROUND_INTELLIGENCE
+require("./background-intelligence.cjs")(app);
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Backend running on port ${PORT}`);
 });

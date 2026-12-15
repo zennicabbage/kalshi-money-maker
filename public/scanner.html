@@ -10,6 +10,9 @@ button{background:#15803d;color:white;border:0;border-radius:8px;padding:12px}
 .muted{color:#aab6cc;font-size:13px}
 .good{color:#4ade80}.warn{color:#facc15}.bad{color:#f87171}
 </style>
+<link rel="stylesheet" href="/style.css?v=2">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#ffe0e9">
 </head>
 <body>
 <h2>15-Minute Opportunity Scanner</h2>
@@ -89,5 +92,7 @@ async function scan(){
 }
 scan();
 </script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(console.error);}</script>
+<script src="/navigation.js"></script>
 </body>
 </html>

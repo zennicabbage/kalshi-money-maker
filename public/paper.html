@@ -17,6 +17,9 @@ label{color:#aab6cc;font-size:13px}
 .muted{color:#aab6cc;font-size:13px}
 .green{color:#4ade80}.red{color:#f87171}
 </style>
+<link rel="stylesheet" href="/style.css?v=2">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#ffe0e9">
 </head>
 <body>
 <h2>Paper Trading Ledger</h2>
@@ -149,5 +152,7 @@ function clearAll(){
 }
 render();
 </script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(console.error);}</script>
+<script src="/navigation.js"></script>
 </body>
 </html>

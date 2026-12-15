@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parlay Ticket Builder</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+*{box-sizing:border-box}
+body{background:#fff3f5!important;color:#382b32!important}
+.panel{background:white;border:1px solid #efd6c5;border-radius:15px;padding:15px;margin:13px 0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fields>div{min-width:0}
+input,select,textarea{width:100%;min-width:0}
+.full{grid-column:1/-1}
+.leg{background:#fffaf3;border:1px solid #efd6c5;border-radius:12px;padding:13px;margin:10px 0}
+.grade{font-weight:bold;padding:4px 9px;border-radius:20px;background:#f6e4c9}
+.gradeA{color:#16834a}.gradeB{color:#9a6a13}.gradeC{color:#b35c27}.gradeD{color:#c03945}
+.bigNumber{font-size:25px;font-weight:bold}
+.small{font-size:12px;color:#76636a}
+button{cursor:pointer}
+.remove{background:#c85b60!important;color:white!important}
+.primary{background:#d88a45!important;color:white!important}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.stat{background:#fff8ed;border:1px solid #efd6c5;border-radius:10px;padding:12px}
+hr{border:0;border-top:1px solid #efd6c5;margin:15px 0}
+</style>
+</head>
+<body>
+<nav class="app-nav">
+<a href="/home.html">HOME</a>
+<a href="/markets.html">MARKETS</a>
+<a href="/scanner.html">SCANNER</a>
+<a href="/parlays.html">PARLAYS</a>
+<a href="/paper.html">PAPER TRADING</a>
+</nav>
+
+<h1>Parlay Ticket Builder</h1>
+<p class="small">Build, review, save and edit your sports tickets.</p>
+
+<div class="panel">
+ <h3>1. Ticket details</h3>
+ <label>Ticket name</label>
+ <input id="ticketName" placeholder="Example: Tonight's NBA ticket">
+ <label>Sport</label>
+ <select id="sport">
+  <option>NBA</option><option>NFL</option><option>NHL</option>
+  <option>Tennis</option><option>College Basketball</option><option>Other</option>
+ </select>
+ <label>Target number of legs</label>
+ <select id="target">
+  <option value="5">5 legs</option><option value="6">6 legs</option>
+  <option value="8">8 legs</option><option value="10" selected>10 legs</option>
+  <option value="12">12 legs</option><option value="15">15 legs</option>
+ </select>
+</div>
+
+<div class="panel">
+ <h3>2. Add a selection</h3>
+ <div class="fields">
+  <div class="full">
+   <label>Game / Match</label>
+   <input id="game" placeholder="Example: Lakers vs Celtics">
+  </div>
+  <div class="full">
+   <label>Player / Team / Selection</label>
+   <input id="selection" placeholder="Example: Jayson Tatum 20+ points">
+  </div>
+  <div>
+   <label>YES or NO</label>
+   <select id="side"><option>YES</option><option>NO</option></select>
+  </div>
+  <div>
+   <label>Market price (%)</label>
+   <input id="price" type="number" min="1" max="99" placeholder="65">
+  </div>
+  <div>
+   <label>Confidence grade</label>
+   <select id="grade">
+    <option value="A">A - Strong</option>
+    <option value="B">B - Decent</option>
+    <option value="C">C - Risky</option>
+    <option value="D">D - Avoid</option>
+    <option value="U">U - Unverified</option>
+   </select>
+  </div>
+  <div>
+   <label>Research status</label>
+   <select id="research">
+    <option>Not researched</option>
+    <option>Checked recent form</option>
+    <option>Checked injuries / lineup</option>
+    <option>Fully researched</option>
+   </select>
+  </div>
+  <div class="full">
+   <label>Why keep it / concerns</label>
+   <textarea id="reason" rows="2" placeholder="Recent form, injuries, matchup, concerns..."></textarea>
+  </div>
+ </div>
+ <button class="primary" onclick="addLeg()">+ ADD SELECTION</button>
+ <div id="message" class="small"></div>
+</div>
+
+<div class="panel">
+ <h3>3. Your ticket</h3>
+ <div class="stats">
+  <div class="stat"><div class="small">SELECTIONS</div><div class="bigNumber" id="legCount">0</div></div>
+  <div class="stat"><div class="small">TARGET</div><div class="bigNumber" id="targetCount">10</div></div>
+  <div class="stat"><div class="small">A / B GRADES</div><div class="bigNumber" id="strongCount">0</div></div>
+  <div class="stat"><div class="small">C / D / UNVERIFIED</div><div class="bigNumber" id="riskCount">0</div></div>
+ </div>
+ <div id="legs"><p class="small">Your selections will appear here.</p></div>
+ <button class="primary" onclick="saveTicket()">SAVE TICKET</button>
+ <button onclick="newTicket()">NEW TICKET</button>
+</div>
+
+<div class="panel">
+ <h3>4. Ticket math</h3>
+ <label>Hypothetical stake ($)</label>
+ <input id="stake" type="number" min="1" step="1" value="10">
+ <div class="stats">
+  <div class="stat"><div class="small">COMBINED IMPLIED CHANCE</div><div class="bigNumber" id="chance">—</div></div>
+  <div class="stat"><div class="small">ILLUSTRATIVE MULTIPLIER</div><div class="bigNumber" id="multiplier">—</div></div>
+  <div class="stat"><div class="small">ILLUSTRATIVE TOTAL</div><div class="bigNumber" id="gross">$0.00</div></div>
+  <div class="stat"><div class="small">ILLUSTRATIVE PROFIT</div><div class="bigNumber" id="profit">$0.00</div></div>
+ </div>
+ <p class="small">This is a mathematical illustration only. It multiplies the selected contract prices and assumes independent outcomes. It is NOT a Kalshi parlay quote or guaranteed payout. Correlated legs, fees, and actual contract settlement can change results. Individual Kalshi contracts pay separately.</p>
+</div>
+
+<div class="panel">
+ <h3>5. Saved tickets</h3>
+ <div id="saved"></div>
+</div>
+
+<script>
+const KEY="kalshi_parlay_tickets_v1";
+let legs=[];
+let saved=[];
+let currentId=null;
+const $=id=>document.getElementById(id);
+try{saved=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(saved))saved=[];}catch(e){saved=[];}
+
+function esc(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function addLeg(){
+ const game=$("game").value.trim();
+ const selection=$("selection").value.trim();
+ const price=Number($("price").value);
+ if(!game||!selection||!Number.isInteger(price)||price<1||price>99){
+  $("message").textContent="Enter the game, selection and a market price from 1 to 99.";
+  return;
+ }
+ if(legs.length>=15){
+  $("message").textContent="Maximum 15 selections.";
+  return;
+ }
+ legs.push({
+  id:Date.now().toString()+Math.random().toString(36).slice(2),
+  game,selection,side:$("side").value,price,
+  grade:$("grade").value,research:$("research").value,
+  reason:$("reason").value.trim()
+ });
+ $("game").value="";
+ $("selection").value="";
+ $("price").value="";
+ $("reason").value="";
+ $("message").textContent="Selection added.";
+ render();
+}
+function removeLeg(id){
+ legs=legs.filter(x=>x.id!==id);
+ render();
+}
+function editGrade(id,value){
+ const leg=legs.find(x=>x.id===id);
+ if(leg){leg.grade=value;render();}
+}
+function render(){
+ $("legCount").textContent=legs.length;
+ $("targetCount").textContent=$("target").value;
+ $("strongCount").textContent=legs.filter(x=>["A","B"].includes(x.grade)).length;
+ $("riskCount").textContent=legs.filter(x=>["C","D","U"].includes(x.grade)).length;
+
+ $("legs").innerHTML=legs.map((x,i)=>`
+ <div class="leg">
+  <div style="display:flex;justify-content:space-between;gap:8px">
+   <strong>${i+1}. ${esc(x.selection)}</strong>
+   <span class="grade grade${x.grade}">${x.grade==="U"?"UNVERIFIED":x.grade}</span>
+  </div>
+  <p>${esc(x.game)}</p>
+  <p><strong>${x.side}</strong> • Market price: <strong>${x.price}%</strong></p>
+  <p class="small">Research: ${esc(x.research)}</p>
+  ${x.reason?`<p class="small">${esc(x.reason)}</p>`:""}
+  <label>Change grade</label>
+  <select onchange="editGrade('${x.id}',this.value)">
+   ${["A","B","C","D","U"].map(g=>`<option value="${g}" ${g===x.grade?"selected":""}>${g==="U"?"Unverified":g}</option>`).join("")}
+  </select>
+  <button class="remove" onclick="removeLeg('${x.id}')">REMOVE SELECTION</button>
+ </div>`).join("")||'<p class="small">No selections added yet.</p>';
+
+ calculate();
+}
+function calculate(){
+ const complete=legs.length>0&&legs.every(x=>x.price>=1&&x.price<=99);
+ if(!complete){
+  $("chance").textContent="—";
+  $("multiplier").textContent="—";
+  $("gross").textContent="$0.00";
+  $("profit").textContent="$0.00";
+  return;
+ }
+ const probability=legs.reduce((p,x)=>p*(x.price/100),1);
+ const stake=Math.max(0,Number($("stake").value)||0);
+ const mult=1/probability;
+ $("chance").textContent=(probability*100).toFixed(3)+"%";
+ $("multiplier").textContent=mult.toFixed(2)+"x";
+ $("gross").textContent="$"+(stake*mult).toFixed(2);
+ $("profit").textContent="$"+(stake*(mult-1)).toFixed(2);
+}
+function snapshot(){
+ return {
+  id:currentId||Date.now().toString(),
+  name:$("ticketName").value.trim()||"Untitled ticket",
+  sport:$("sport").value,
+  target:Number($("target").value),
+  stake:Number($("stake").value)||10,
+  legs:JSON.parse(JSON.stringify(legs)),
+  updated:new Date().toISOString()
+ };
+}
+function saveTicket(){
+ if(!legs.length){$("message").textContent="Add at least one selection first.";return;}
+ const item=snapshot();
+ currentId=item.id;
+ const index=saved.findIndex(x=>x.id===item.id);
+ if(index>=0)saved[index]=item;else saved.unshift(item);
+ localStorage.setItem(KEY,JSON.stringify(saved));
+ renderSaved();
+ $("message").textContent="Ticket saved on this device.";
+}
+function loadTicket(id){
+ const item=saved.find(x=>x.id===id);
+ if(!item)return;
+ currentId=item.id;
+ $("ticketName").value=item.name;
+ $("sport").value=item.sport;
+ $("target").value=item.target;
+ $("stake").value=item.stake;
+ legs=JSON.parse(JSON.stringify(item.legs||[]));
+ render();
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function deleteTicket(id){
+ if(!confirm("Delete this saved ticket?"))return;
+ saved=saved.filter(x=>x.id!==id);
+ localStorage.setItem(KEY,JSON.stringify(saved));
+ renderSaved();
+}
+function renderSaved(){
+ $("saved").innerHTML=saved.map(x=>`
+ <div class="leg">
+ <strong>${esc(x.name)}</strong>
+ <p>${esc(x.sport)} • ${x.legs.length} selections</p>
+ <button onclick="loadTicket('${x.id}')">OPEN TICKET</button>
+ <button class="remove" onclick="deleteTicket('${x.id}')">DELETE</button>
+ </div>`).join("")||'<p class="small">No saved tickets yet.</p>';
+}
+function newTicket(){
+ if(legs.length&&!confirm("Start a new ticket? Save this one first if you want to keep it."))return;
+ currentId=null;legs=[];
+ $("ticketName").value="";
+ $("game").value="";
+ $("selection").value="";
+ $("price").value="";
+ $("reason").value="";
+ $("message").textContent="";
+ render();
+}
+$("stake").addEventListener("input",calculate);
+$("target").addEventListener("change",render);
+render();
+renderSaved();
+
+// QUICK_ADD_IMPORT_V1
+try {
+  const incoming = JSON.parse(localStorage.getItem("kalshi_quick_add_queue_v1") || "[]");
+  if (Array.isArray(incoming) && incoming.length) {
+    const room = Math.max(0, 15 - legs.length);
+    const accepted = incoming.slice(0, room);
+    legs.push(...accepted);
+    localStorage.removeItem("kalshi_quick_add_queue_v1");
+    render();
+    const msg = document.getElementById("message");
+    if (msg) msg.textContent = accepted.length + " picks imported from Quick Add.";
+  }
+} catch (e) {
+  console.error("Quick Add import issue:", e);
+}
+
+</script>
+<script src="/navigation.js"></script>
+</body>
+</html>
